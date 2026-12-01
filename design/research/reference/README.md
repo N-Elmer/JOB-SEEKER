@@ -170,6 +170,28 @@ profile (Thunderbird 161 snap running, 8 accounts, all with offline download on,
 - Fingerprint (Message-ID, Date and header length, hashed): no duplicates among 41,667 real
   messages; every real message had a Message-ID.
 
+## Thunderbird as a process (S5b)
+
+Measured 2026-12-01/02 with Thunderbird 161 (snap) on throwaway profiles.
+
+- Running or not: Thunderbird holds a POSIX lock on `<profile>/.parentlock`; query it with
+  `fcntl(F_GETLK)` (it reports the holder's pid and takes nothing). The `lock` symlink
+  (`<host>:+<pid>`) stays behind after a clean exit, so it is not proof.
+- `thunderbird --headless --profile <dir>` starts with no window in 0.5 to 2 s. While it holds
+  the profile, a normal `thunderbird` launch on that profile exits 0 and opens nothing (it hands
+  over to the headless instance).
+- Stopping: SIGTERM ends it at once but records an unclean shutdown (`sessionCheckpoints.json`
+  has `profile-before-change` false), and a VS Code terminal may not send it at all: the snap's
+  AppArmor profile accepts signals only from processes labelled `unconfined`, and VS Code's
+  terminals are labelled `vscode`. Marionette quits it cleanly: start with `--marionette`
+  (control port 127.0.0.1:2828), connect, read the hello, send `WebDriver:NewSession` and
+  `Marionette:Quit` with `{"flags": ["eAttemptQuit"]}` as length-prefixed JSON (`<len>:[0, id,
+  name, params]`); 2.5 to 4 s, clean every time.
+- Keep the `Popen` of every Thunderbird the app starts and poll it: an exited child stays a zombie
+  (its pid still answers `kill(pid, 0)`) until reaped.
+- The snap reads only non-hidden folders under the home folder: test profiles live in
+  `data/tests/`.
+
 ## Laya, the local decision model
 
 From [its Ollama page](https://ollama.com/library/laya), [its Hugging Face card](https://huggingface.co/convaiinnovations/laya)

@@ -94,6 +94,10 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
 - Header rules run first. A message they cannot settle is read in memory by local signals only
   (contract 1): the Laya decision model and local embeddings. No single signal decides alone.
   Without a local model, the message is not read.
+- Thunderbird: the app reads the files of the user's Thunderbird and never quits, changes or
+  configures a Thunderbird it did not start. When Thunderbird is closed, it may run it headless
+  for a mail check (unless the user switched that off), with a remote-control port on 127.0.0.1
+  open only for that check, and quits it cleanly afterwards.
 - A message that is not job-related is forgotten: nothing about it (no text, no vector, not even
   its sender or subject) is stored, logged, shown or sent. Only the read position is kept: a
   byte offset per folder and a one-way fingerprint of the last message read (a hash, from which

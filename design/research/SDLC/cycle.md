@@ -12,8 +12,9 @@ make a small verifiable change, record the evidence, update the plan.
 ## Workflow
 
 1. Read the owning task and its contracts. Activate `venv` before any app or test command.
-2. Establish a green baseline (`python -m unittest discover -v tests`) and one focused check that
-   fails before the change.
+2. Establish a green baseline (`python -m unittest discover -v -s tests -t .`, and with
+   `JOBSEEKER_LIVE=1` for tests that start real programs such as Thunderbird) and one focused check
+   that fails before the change.
 3. Make the smallest change in the owning module and validate it at once.
 4. Anything touching contract 2 (never submitting) is tested against local test forms covering
    every refused element, implicit submission and script submission, before it is used on a real
@@ -40,5 +41,7 @@ author's GitHub handle. S4 passed (CV edits that keep every character's formatti
 LibreOffice; fit check added to T1). The repository is on GitHub (private), commits versioned, local AI
 instruction files out of git. S5 passed (incremental header-first mail reading, compaction-safe;
 a counts-only pass over the user's real INBOX files matched Thunderbird exactly). No app code
-yet. Next: S6 (tray and autostart), then S7 and S8; S7 (mail mining accuracy) is tested together with the
+yet. 2026-12-02: S5b passed (Thunderbird open or closed: headless checks with a clean Marionette quit,
+Open Thunderbird; built as the first app module, `src/agent/tools/mail/thunderbird.py`, with its
+tests). Next: S6 (tray and autostart), then S7 and S8; S7 (mail mining accuracy) is tested together with the
 user before any mail code is built on it.

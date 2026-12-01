@@ -14,7 +14,11 @@ link to the console):
 | **Mail log** | Every kept message: date, sender, subject, the stage and rule that settled it (header rule or local model), classification, linked application, cloud AI status (kept local / waiting for consent / sent). "Possibly job-related" messages to confirm (Yes / No). Actions: Like, Dislike (with what was wrong), Allow for the cloud AI, Keep local, Delete, Allow or Block sender, Find a missed email, Open in Mail lab | Application; Mail lab |
 | **Mail lab** | Decision trace of any kept message (rule, Laya answers and probabilities, nearest examples, fusion, gate, what was redacted, exact text sent to the cloud); metrics over time per stage, signal and configuration version; what-if tuning of thresholds, Laya questions, rules, sender register and redaction with a replay before saving; proposals from the teacher; configuration versions with restore; JSONL export and import | Mail log |
 | **Console** | Runs list; live or replayed run in readable or raw view; cancel | (none) |
-| **Settings** | Engine (Claude Code by default, or Codex) for all roles or per role, model and effort per role; schedule, quiet hours, pause, budget; searches and company watchlist; sources; notifications and Telegram pairing; email (SMTP); mail accounts and folders, allow and block lists, "Job-related emails and the cloud AI" (Never / Ask / Automatically); decision model, embedding model, local AI device (Automatic / CPU only) and Ollama status; "Apply mail improvements" (Ask / Automatically when the replay is clean); the agent's Chrome (open to sign in); autostart; console mode | (none) |
+| **Settings** | Engine (Claude Code by default, or Codex) for all roles or per role, model and effort per role; schedule, quiet hours, pause, budget; searches and company watchlist; sources; notifications and Telegram pairing; email (SMTP); mail accounts and folders, "Check mail while Thunderbird is closed" (on by default), allow and block lists, "Job-related emails and the cloud AI" (Never / Ask / Automatically); decision model, embedding model, local AI device (Automatic / CPU only) and Ollama status; "Apply mail improvements" (Ask / Automatically when the replay is clean); the agent's Chrome (open to sign in); autostart; console mode | (none) |
+
+Tray menu: Open, Search now, Pause, Console, Open Thunderbird, Quit. While a background mail check
+runs Thunderbird headless, a desktop notification says "Checking mail"; Open Thunderbird stops the
+check first and then opens the user's window.
 
 ## Main flow
 
@@ -31,6 +35,7 @@ PC starts ─► tray (minimised) ─► scheduler: discover ─► match ─►
                                                 ▼
              "Did you submit?" / mail confirms ─► Submitted ─► interview prep ─► Practice
                                                 │
+             (Thunderbird closed: run headless for the check, then quit; tray "Open Thunderbird" stops it first)
              Thunderbird files ─► header rules ─► job-related for certain ───────────────┐
                                         │ unsettled                                     │
                                         ▼                                               │

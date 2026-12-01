@@ -99,7 +99,8 @@ src/
                                SubmitGuard (+ guard.js); CvDocument and HonestyCheck; VectorStore
       sources/                 JobSource (abstract) -> GreenhouseSource, LeverSource, AshbySource,
                                WorkableSource, SmartRecruitersSource, AdzunaSource, CareersPageSource
-      mail/                    ThunderbirdMailbox, HeaderRules, LocalTriage, MailLinker, Redactor,
+      mail/                    Thunderbird (the process: running or not; headless mail checks;
+                               Open Thunderbird), ThunderbirdMailbox, HeaderRules, LocalTriage, MailLinker, Redactor,
                                CloudGate, MailTeacher (feedback -> examples, lists, proposals),
                                MailEvaluator (replay over labelled messages)
 static/CSS/  static/JS/        vanilla; one stylesheet and script per page plus common.*; page
@@ -388,6 +389,7 @@ meaning.
 | Agent needs an answer (unknown form question) | yes | yes, the user can reply | no |
 | Deadline or follow-up reminder | yes | yes | digest |
 | Run failed or budget reached | yes | yes | no |
+| Checking mail (Thunderbird was closed; about a minute) | yes, replaced when done | no | no |
 
 Mail notifications name the company, the job and the kind of reply only, never the mail's
 content. Per-event settings, and quiet hours. Telegram: a bot the user creates with BotFather,
@@ -400,6 +402,24 @@ provider's SMTP server with an app password (decided 2026-11-30), kept in the sy
 (togglable in Settings). The tray icon uses AppIndicator (on GNOME this needs the AppIndicator
 extension). The scheduler is a stdlib thread that keeps its next-run times in the database, so
 runs missed while the PC was off happen at the next start.
+
+**Thunderbird closed or open** (verified in S5b, built as `Thunderbird`). New mail reaches
+Thunderbird's files only while Thunderbird runs, and the user does not start it with the computer.
+Two Thunderbirds cannot share a profile, and while a headless one holds it, the user's own launch
+does nothing visible (it hands over to the invisible instance). So, around each mail check:
+- *The user's Thunderbird is open:* the app reads its files and never touches it. "Running" means
+  holding the POSIX lock on the profile's `.parentlock`, queried without taking it.
+- *It is closed:* the app starts it `--headless` with a Marionette control port on 127.0.0.1,
+  shows a "checking mail" notification, waits until the mail files have been quiet for a while (a
+  minimum, a quiet period and a cap are tuning knobs), reads, then asks it to quit through
+  Marionette, which shuts it down cleanly (SIGTERM does not, and may be refused). About a minute,
+  a few times a day.
+- *Open Thunderbird* in the tray stops a running check first, then opens the user's own window (no
+  control port in it), so the two never collide. Clicking Thunderbird's own icon during a check
+  is the one rough edge: nothing opens until the check ends.
+- The app never quits a Thunderbird it did not start, and never writes Thunderbird's files or
+  settings. A Settings switch, "Check mail while Thunderbird is closed" (on by default), turns the
+  headless checks off.
 
 ## Phases
 
@@ -464,6 +484,20 @@ runs missed while the PC was off happen at the next start.
       fingerprints, no missing Message-ID, no header defects, 1 undated message; a second poll
       read nothing new in under 0.01 s. Findings in the
       [reference](../reference/README.md#thunderbird-mail-files-s5).
+- [x] S5b Thunderbird closed (design in "Thunderbird closed or open" above, decided with the user
+      2026-12-02: no Thunderbird at login). Evidence 2026-12-01/02 (`spikes/s5/tb_lifecycle.py`,
+      `spikes/s5/tb_marionette.py`, `logs/s5-thunderbird.log`), all on throwaway profiles:
+      Thunderbird 161 starts headless in 0.5 to 2 s with no window; all 7 real accounts check
+      mail at startup. SIGTERM: refused from a VS Code terminal (the snap's AppArmor profile only
+      accepts signals from processes labelled unconfined), accepted from a normal terminal but
+      the shutdown is recorded as unclean. Marionette quit: 10 of 10, clean every time, 2.5 to 4
+      s, no signal needed. Clash (run by the user in a normal terminal): with a headless instance
+      holding the profile, a normal launch exits 0 with no window. Two traps found: the `lock`
+      symlink stays after a clean exit (use `.parentlock`), and an exited child stays a zombie
+      until reaped. Built as `src/agent/tools/mail/thunderbird.py` with
+      `tests/test_thunderbird.py` (lock detection; live: a headless check with clean quit, and
+      Open Thunderbird during a check). Still to see: one real headless sync on the user's
+      profile, with the user's agreement (M1).
 - [ ] S6 Tray icon on GNOME (AppIndicator backend), autostart minimised.
 - [ ] S7 Mail mining accuracy, tested together with the user before any mail code is built on
       it: an invented, labelled message set (recruiting systems, recruiters from personal
@@ -490,7 +524,7 @@ runs missed while the PC was off happen at the next start.
       validation.
 - [ ] F4 Console page: live SSE, readable or raw, replay of past runs; tray entry.
 - [ ] F5 Tray, autostart, start minimised; Settings page (engine, schedule, pause, budget,
-      console mode, autostart).
+      console mode, autostart). Tray menu includes "Open Thunderbird" (`Thunderbird.open_for_user`).
 - [ ] F6 Onboarding: CV upload (DOCX, PDF), profile role questionnaire, target searches, approved
       answers vault (contract 3).
 - [ ] F7 `OllamaClient` (loopback only, local models only, contract 1: Laya decisions through
@@ -549,7 +583,9 @@ runs missed while the PC was off happen at the next start.
 
 ### Phase 6: mail
 
-- [ ] M1 `ThunderbirdMailbox`: profile discovery, account and folder choice in Settings,
+- [~] M1 `Thunderbird` done early (S5b): running or not, headless checks with a clean quit,
+      Open Thunderbird; a real headless sync on the user's profile still to be seen.
+      `ThunderbirdMailbox`: profile discovery, account and folder choice in Settings,
       incremental reading of mbox folders, headers first (the S5 reader). The first read starts
       near the end of a large folder (the "how far back" setting) instead of scanning it whole;
       a long-running check that a real Thunderbird append and compaction are picked up.

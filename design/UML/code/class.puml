@@ -123,6 +123,12 @@ package "src/agent/tools" {
   class SmartRecruitersSource
   class AdzunaSource
   class CareersPageSource
+  class Thunderbird {
+    +is_running(): bool
+    +mail_check(on_checking)
+    +open_for_user()
+    +quit_own(): bool
+  }
   class ThunderbirdMailbox {
     +new_messages()
   }
@@ -218,6 +224,8 @@ McpServer o-- VectorStore
 McpServer o-- AnswerVault
 
 MailWatcher o-- ThunderbirdMailbox
+MailWatcher o-- Thunderbird : headless check when closed
+Tray ..> Thunderbird : Open Thunderbird
 MailWatcher o-- HeaderRules
 MailWatcher o-- LocalTriage
 MailWatcher o-- MailLinker
