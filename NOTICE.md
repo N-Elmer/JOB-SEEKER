@@ -16,6 +16,7 @@ mail are invented.
 | Component | Use | License |
 |---|---|---|
 | Flask | the web app | BSD-3-Clause |
+| PyGObject, GLib and GIO (system) | tray icon and menu over D-Bus, notifications | LGPL-2.1-or-later |
 | MCP Python SDK | the tools agent sessions can use | MIT |
 | browser-use | driving the agent's Chrome | MIT |
 | python-docx, lxml | reading and editing the CV in Word format | MIT, BSD-3-Clause |

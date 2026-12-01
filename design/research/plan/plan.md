@@ -399,8 +399,11 @@ provider's SMTP server with an app password (decided 2026-11-30), kept in the sy
 (GNOME Keyring through Secret Service).
 
 **Background running**: an autostart entry (`~/.config/autostart/`) starts `app.py --minimized`
-(togglable in Settings). The tray icon uses AppIndicator (on GNOME this needs the AppIndicator
-extension). The scheduler is a stdlib thread that keeps its next-run times in the database, so
+(togglable in Settings). The tray icon (verified in S6) publishes the StatusNotifierItem and
+dbusmenu protocols over D-Bus with GLib's own D-Bus support, registered with the desktop's
+StatusNotifierWatcher (on GNOME, the AppIndicator extension; KDE has it built in). No tray library
+and no extra system package: the venv sees the system's GTK bindings (`gi`, present on every GNOME
+desktop). Clicking the icon opens its menu; its GLib main loop runs beside Flask. The scheduler is a stdlib thread that keeps its next-run times in the database, so
 runs missed while the PC was off happen at the next start.
 
 **Thunderbird closed or open** (verified in S5b, built as `Thunderbird`). New mail reaches
@@ -502,7 +505,17 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       of 7 INBOX files, the files went quiet after 46 s, the "checking" events bracketed the run,
       and Thunderbird quit with a clean shutdown and its control port closed; nothing left
       running.
-- [ ] S6 Tray icon on GNOME (AppIndicator backend), autostart minimised.
+- [x] S6 Tray icon on GNOME (AppIndicator backend), autostart minimised. Evidence 2026-12-02
+      (`spikes/s6/`, `logs/s6.log`): 13 of 13 plus a visual check. No AppIndicator typelib is
+      installed (tray libraries such as pystray would need `sudo apt`), so the item and its menu
+      are published directly over D-Bus with `gi`'s Gio; the venv was rebuilt with
+      `--system-site-packages` to see `gi`. Registered with GNOME's tray host; GNOME Shell read the
+      menu itself (GetLayout, AboutToShow, GetGroupProperties); the icon appeared in the top bar
+      and went when the app quit (screen difference); Pause flipped to Resume and back, Open
+      Thunderbird reached the app, Quit exited 0 and unregistered; `--minimized` opened no window;
+      the autostart entry passed `desktop-file-validate` and, launched with `gio launch` as a login
+      session does, brought the icon up. Findings in the
+      [reference](../reference/README.md#tray-and-autostart-s6).
 - [ ] S7 Mail mining accuracy, tested together with the user before any mail code is built on
       it: an invented, labelled message set (recruiting systems, recruiters from personal
       addresses and agencies, scheduling and assessment tools, vague subjects, newsletters, job
@@ -529,6 +542,10 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - [ ] F4 Console page: live SSE, readable or raw, replay of past runs; tray entry.
 - [ ] F5 Tray, autostart, start minimised; Settings page (engine, schedule, pause, budget,
       console mode, autostart). Tray menu includes "Open Thunderbird" (`Thunderbird.open_for_user`).
+      From S6: `Tray` publishes the S6 protocols; Job Seeker's own icon (an SVG found through the
+      item's `IconThemePath`); one instance only (a well-known D-Bus name; a second start just opens
+      the page); the autostart entry written and removed by the Settings switch, with quoted
+      paths, never committed.
 - [ ] F6 Onboarding: CV upload (DOCX, PDF), profile role questionnaire, target searches, approved
       answers vault (contract 3).
 - [ ] F7 `OllamaClient` (loopback only, local models only, contract 1: Laya decisions through

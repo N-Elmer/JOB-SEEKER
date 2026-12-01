@@ -192,6 +192,30 @@ Measured 2026-12-01/02 with Thunderbird 161 (snap) on throwaway profiles.
 - The snap reads only non-hidden folders under the home folder: test profiles live in
   `data/tests/`.
 
+## Tray and autostart (S6)
+
+Measured 2026-12-02 on Ubuntu 24.04, GNOME 46 on X11, with the AppIndicator extension active.
+
+- GNOME's AppIndicator extension provides `org.kde.StatusNotifierWatcher` on the session bus
+  (`IsStatusNotifierHostRegistered` is true). No `AyatanaAppIndicator3` or `AppIndicator3`
+  typelib is installed, so pystray and similar libraries would need a system package; GLib's Gio
+  (`gi`, from the system) is enough to publish the protocols directly.
+- The item: own a name `org.kde.StatusNotifierItem-<pid>-1`, export `org.kde.StatusNotifierItem` at
+  `/StatusNotifierItem` (properties Category, Id, Title, Status, IconName, IconThemePath,
+  ItemIsMenu true, Menu, ToolTip; methods Activate, SecondaryActivate, ContextMenu, Scroll) and
+  `com.canonical.dbusmenu` at `/MenuBar` (Version 3; GetLayout returning `(u(ia{sv}av))`,
+  GetGroupProperties, GetProperty, Event, EventGroup, AboutToShow, AboutToShowGroup; signal
+  LayoutUpdated after a label changes), then call the watcher's `RegisterStatusNotifierItem`.
+  GNOME Shell calls GetLayout, AboutToShow and GetGroupProperties; a click arrives as
+  `Event(id, "clicked", ...)`. Leaving the session bus unregisters the item.
+- Our venv is created with `--system-site-packages` to see `gi` (PyGObject 3.48); PyGObject
+  from pip would need the girepository development headers.
+- Autostart: a `.desktop` file in `~/.config/autostart/` with `Type=Application`, `Exec` with each
+  path quoted, `Terminal=false`, `X-GNOME-Autostart-enabled=true`; `desktop-file-validate` reports
+  nothing, and `gio launch <file>` starts it as the session would.
+- Screen checks: Pillow's `ImageGrab` works on X11 (no screenshot tool is installed); comparing
+  the top bar with and without the item finds the icon.
+
 ## Laya, the local decision model
 
 From [its Ollama page](https://ollama.com/library/laya), [its Hugging Face card](https://huggingface.co/convaiinnovations/laya)

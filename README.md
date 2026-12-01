@@ -47,12 +47,14 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
 Design and Phase 0 (spikes): the risky parts are tested before the app is built. Done: Claude Code
 and Codex headless with only our tools (S1, S2), the browser and the submit guard (S3), editing a
 Word CV without losing its formatting (S4), reading Thunderbird's mail files incrementally and
-privately (S5), and using Thunderbird whether it is open or closed (S5b, built). Next: the tray
-(S6), mail accuracy (S7) and embeddings (S8). Nothing runs as an app yet.
+privately (S5), and using Thunderbird whether it is open or closed (S5b, built), the tray icon and
+starting with your computer (S6). Next: mail accuracy (S7) and embeddings (S8). Nothing runs as an
+app yet.
 
 ## Requirements
 
-Linux with a system tray (GNOME needs the AppIndicator extension), Python 3.12, Google Chrome,
+Linux with a system tray (GNOME needs the AppIndicator extension) and the system's Python GTK
+bindings (`python3-gi`, installed with GNOME), Python 3.12, Google Chrome,
 LibreOffice, and Claude Code or Codex installed and signed in. Optional: Thunderbird (mail; it does
 not need to be open: when it is closed, the app runs it in the background for a minute to check
 mail, and Open Thunderbird in the tray opens yours), Ollama (the local mail model and embeddings). Tested versions are in
@@ -61,7 +63,7 @@ mail, and Open Thunderbird in the tray opens yours), Ollama (the local mail mode
 ## Run from this checkout (development)
 
 ```
-python3 -m venv venv
+python3 -m venv --system-site-packages venv   # to see the system's GTK bindings (gi)
 . venv/bin/activate
 python -m pip install -r requirements.txt
 ```
