@@ -496,8 +496,12 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       symlink stays after a clean exit (use `.parentlock`), and an exited child stays a zombie
       until reaped. Built as `src/agent/tools/mail/thunderbird.py` with
       `tests/test_thunderbird.py` (lock detection; live: a headless check with clean quit, and
-      Open Thunderbird during a check). Still to see: one real headless sync on the user's
-      profile, with the user's agreement (M1).
+      Open Thunderbird during a check). Real headless check on the user's profile, agreed with
+      the user, 2026-12-02 (`spikes/s5/real_sync.py`, `logs/s5-real-sync.log`, counts only): with
+      Thunderbird closed, `Thunderbird.mail_check()` ran it headless, 6 new messages arrived in 2
+      of 7 INBOX files, the files went quiet after 46 s, the "checking" events bracketed the run,
+      and Thunderbird quit with a clean shutdown and its control port closed; nothing left
+      running.
 - [ ] S6 Tray icon on GNOME (AppIndicator backend), autostart minimised.
 - [ ] S7 Mail mining accuracy, tested together with the user before any mail code is built on
       it: an invented, labelled message set (recruiting systems, recruiters from personal
@@ -584,7 +588,7 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 ### Phase 6: mail
 
 - [~] M1 `Thunderbird` done early (S5b): running or not, headless checks with a clean quit,
-      Open Thunderbird; a real headless sync on the user's profile still to be seen.
+      Open Thunderbird; verified on the user's profile (6 new messages synced in 46 s).
       `ThunderbirdMailbox`: profile discovery, account and folder choice in Settings,
       incremental reading of mbox folders, headers first (the S5 reader). The first read starts
       near the end of a large folder (the "how far back" setting) instead of scanning it whole;
