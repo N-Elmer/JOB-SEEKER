@@ -218,10 +218,16 @@ new step appears.
 the CV, cover letter and answers. "Fill" exists only in the local app, and only with a valid token;
 editing anything after approval voids it.
 
-**CV in the user's own style**: the Word file is the master. `CvDocument` splits it into numbered
-paragraphs (with their runs). The tailor role returns edits by paragraph id. Python applies them to
-a copy of the DOCX, keeping paragraph styles and run formatting, and can reorder bullets by moving
-paragraphs. LibreOffice (`--headless --convert-to pdf`) makes the PDF. `HonestyCheck` compares
+**CV in the user's own style** (verified in S4): the Word file is the master. `CvDocument` gives
+every paragraph a stable id in document order (body and tables `b<n>`, headers `h<n>`, footers
+`f<n>`). The tailor role returns edits by paragraph id. An edit aligns the new text with the old,
+character by character: kept characters keep their own run, inserted ones take the run of the
+character before them. The runs are reused in place, so bold labels, italic dates, tabs,
+hyperlinks and every untouched paragraph stay exactly as they were. Bullets are reordered by
+moving sibling paragraphs. LibreOffice (`--headless --convert-to pdf`, with its own profile so
+it never clashes with a LibreOffice the user has open) makes the PDF. A **fit check** compares the
+tailored PDF with the original: more pages, or text pushed off its page, sends the edit back to
+the tailor role to shorten (a longer table cell grew a line in S4). `HonestyCheck` compares
 the edited text with the master: new dates, numbers, employers, titles, degrees or skills are
 flagged and block approval until the user accepts or removes them. The review page shows a
 paragraph diff and the PDF. A PDF-only CV is converted to DOCX by LibreOffice once, with a warning
@@ -429,8 +435,18 @@ runs missed while the PC was off happen at the next start.
       Found: browser-use 1.0 changed its whole API; input is lost in a background tab; the harness
       daemon outlives Chrome; telemetry is on by default. Findings in the
       [reference](../reference/README.md#browser-use-10-s3).
-- [ ] S4 Edit a copy of a real-looking CV DOCX by paragraph id, keep its formatting, convert with
-      LibreOffice (including the snap), compare the PDF with the original by eye.
+- [x] S4 Edit a copy of a real-looking CV DOCX by paragraph id, keep its formatting, convert with
+      LibreOffice (including the snap), compare the PDF with the original by eye. Evidence
+      2026-12-01 (python-docx 1.2.0, LibreOffice 26.8 snap, an invented CV; `spikes/s4/`,
+      `logs/s4.log`): 18 of 18 checks plus 3 on Word's paragraph wrappers. Read body, table,
+      header, footer and hyperlink text, and a word split across runs, as plain paragraphs;
+      six edits (bold lead, bold label, job title before a tab and italic dates, table cell,
+      hyperlink text, split-run bullet) and a bullet reorder in 11 ms; after reopening, all 16
+      untouched paragraphs byte-identical and every edited character's formatting as before;
+      text inside content controls, smart tags, tracked insertions and spell-check marks read and
+      edited, tracked deletions ignored; PDF 9 to 11 s cold, 4 s warm; by eye the tailored PDF
+      matches the original except for the edited words. Findings in the
+      [reference](../reference/README.md#cv-in-word-format-s4).
 - [ ] S5 Read one Thunderbird mbox folder incrementally while Thunderbird runs: headers first,
       bodies only for unsettled messages, in memory; confirm forgotten messages leave no trace.
 - [ ] S6 Tray icon on GNOME (AppIndicator backend), autostart minimised.
@@ -484,7 +500,10 @@ runs missed while the PC was off happen at the next start.
 
 ### Phase 3: tailoring and review
 
-- [ ] T1 `CvDocument`: paragraphs, edits, reorder, render PDF; `HonestyCheck`.
+- [ ] T1 `CvDocument`: paragraphs, edits, reorder, render PDF (the S4 algorithm), fit check;
+      `HonestyCheck`. Also: accept tracked changes in the working copy before editing; read text
+      boxes (S4 skipped their fallback copies but had none to edit); a CV made by hand in Word
+      (with its own quirks) as a local-only check on the user's computer.
 - [ ] T2 Tailor role: CV edits and cover letter (cover letter rendered from a DOCX made in the CV's
       style).
 - [ ] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will

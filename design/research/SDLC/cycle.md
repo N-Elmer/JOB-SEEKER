@@ -35,6 +35,8 @@ events); `venv` created, `requirements.txt` started (mcp 2.3.0); spikes live in 
 (git-ignored) until Phase 0 ends. S2 passed (Codex headless with our MCP tools, the user's Codex config untouched; built-in tools
 confined rather than removed, hence the run watchdog in contract 1). S3 passed (browser-use 1.0 helpers on a dedicated, visible Chrome; all
 seven submit-guard layers' attacks proven to land and be stopped; network guard added as layer 7).
-Claude Code made the default engine. No app code yet. Next: S4 (CV DOCX editing and PDF), then S5
-to S8; S7 (mail mining accuracy) is tested together with the
+Claude Code made the default engine. Git repository started (first commit 98c657d), MIT licence with the
+author's GitHub handle. S4 passed (CV edits that keep every character's formatting; PDF with
+LibreOffice; fit check added to T1). No app code yet. Next: S5 (Thunderbird mail reading), then
+S6 to S8; S7 (mail mining accuracy) is tested together with the
 user before any mail code is built on it.

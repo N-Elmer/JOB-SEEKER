@@ -122,6 +122,30 @@ Measured 2026-12-01 with browser-use 1.0.9 and Google Chrome, on a local test fo
   `submit()` method (DOM clobbering); the bare name `name` in page scripts is `window.name`; a
   persistent profile serves cached test pages unless the profile or cache is reset.
 
+## CV in Word format (S4)
+
+Measured 2026-12-01 with python-docx 1.2.0, lxml 6.2.1 and LibreOffice 26.8 (snap), on an invented
+CV.
+
+- Work on the XML through python-docx's elements, not its `paragraph.runs` (which misses runs
+  inside hyperlinks, content controls, smart tags and tracked insertions). A paragraph's text runs
+  are its `w:r` descendants with `w:t`, `w:tab` or `w:br` whose nearest `w:p` is the paragraph
+  itself (a text box's runs belong to the text box's paragraph); `w:delText` (tracked deletions)
+  and field codes are not text. Skip paragraphs under `mc:Fallback` (duplicate text boxes).
+- Edit algorithm: `difflib.SequenceMatcher(None, old, new, autojunk=False)`; each new character
+  gets the run of the old character it matches, a replaced block maps proportionally onto the old
+  block's runs, an inserted character takes the previous character's run. The run index never
+  goes backwards, so each run receives one contiguous piece of the new text and is rewritten in
+  place (`w:t` with `xml:space="preserve"`, `w:tab` for tabs, `w:br` for line breaks).
+- Reorder: remove sibling `w:p` elements and reinsert them in the same slots.
+- PDF: `libreoffice -env:UserInstallation=<file URI of a private profile> --headless --convert-to
+  pdf --outdir <dir> <file.docx>`; 9 to 11 s the first time, about 4 s after. The private profile
+  avoids clashing with a LibreOffice the user has open.
+- Checking a PDF's text: `pdftotext` without `-layout` (with it, a table's columns share lines,
+  so a wrapped cell is interleaved with its neighbour), and whitespace collapsed (phrases wrap).
+- A longer edit can grow a line (a table cell did), so tailoring needs a fit check against the
+  original's page count and layout.
+
 ## Laya, the local decision model
 
 From [its Ollama page](https://ollama.com/library/laya), [its Hugging Face card](https://huggingface.co/convaiinnovations/laya)
