@@ -1,0 +1,79 @@
+@startuml
+' What the user does in Job Seeker, and what runs on its own.
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+actor User
+actor Scheduler
+actor "Thunderbird\n(mail files)" as Mail
+actor "Telegram\n(user's phone)" as Phone
+
+rectangle "Job Seeker (this PC)" {
+  usecase "Upload CV and answer\nthe profile questions" as UC_onboard
+  usecase "Approve standard answers\n(authorisation, salary, ...)" as UC_answers
+  usecase "Manage searches and\ncompany watchlist" as UC_searches
+  usecase "Discover jobs" as UC_discover
+  usecase "Score matches\n(reasons, gaps, flags)" as UC_match
+  usecase "Tailor CV and cover letter" as UC_tailor
+  usecase "Review a match" as UC_review
+  usecase "Approve / reject / snooze" as UC_decide
+  usecase "Fill the application\n(never submits)" as UC_fill
+  usecase "Submit the application" as UC_submit
+  usecase "Keep the application record" as UC_record
+  usecase "Prepare interviews\n(easy, medium, hard)" as UC_interview
+  usecase "Practise answers" as UC_practice
+  usecase "Find employer replies\n(header rules, local model),\nupdate the tracker" as UC_mail
+  usecase "Confirm a possibly\njob-related email" as UC_confirm
+  usecase "Like / dislike a mail result\n(say what was wrong)" as UC_feedback
+  usecase "Find a missed email" as UC_missed
+  usecase "Inspect and tune the\nmail pipeline (Mail lab)" as UC_lab
+  usecase "Learn from feedback\n(replay before applying)" as UC_learn
+  usecase "Review the mail log" as UC_maillog
+  usecase "Allow a matched email\nto reach the AI" as UC_consent
+  usecase "Draft a follow-up\n(the user sends it)" as UC_followup
+  usecase "Notify\n(desktop, Telegram, email)" as UC_notify
+  usecase "Watch the agent console" as UC_console
+  usecase "Change settings" as UC_settings
+}
+
+User --> UC_onboard
+User --> UC_answers
+User --> UC_searches
+User --> UC_review
+User --> UC_decide
+User --> UC_fill
+User --> UC_submit
+User --> UC_practice
+User --> UC_console
+User --> UC_settings
+User --> UC_maillog
+User --> UC_consent
+User --> UC_followup
+User --> UC_confirm
+User --> UC_feedback
+User --> UC_missed
+User --> UC_lab
+Phone --> UC_feedback
+Phone --> UC_confirm
+Phone --> UC_consent
+Phone --> UC_decide
+Phone --> UC_answers
+
+Scheduler --> UC_discover
+Scheduler --> UC_mail
+Mail --> UC_mail
+
+UC_discover ..> UC_match : <<include>>
+UC_match ..> UC_tailor : <<include>>
+UC_tailor ..> UC_notify : <<include>>
+UC_review ..> UC_decide : <<include>>
+UC_fill ..> UC_record : <<include>>
+UC_submit ..> UC_interview : <<include>>
+UC_mail ..> UC_notify : <<include>>
+UC_consent ..> UC_mail : <<extend>>
+UC_confirm ..> UC_mail : <<extend>>
+UC_feedback ..> UC_learn : <<include>>
+UC_missed ..> UC_learn : <<include>>
+UC_lab ..> UC_learn : <<include>>
+@enduml

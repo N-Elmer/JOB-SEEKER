@@ -1,0 +1,13 @@
+# Everything personal lives in data/ (CVs, profile, answers, applications, the agent's Chrome
+# profile, run logs, the database). It never goes into the repository.
+data/
+.env
+venv/
+.venv/
+__pycache__/
+*.pyc
+logs/
+.cache/
+
+# Phase 0 spikes are throwaway experiments.
+spikes/

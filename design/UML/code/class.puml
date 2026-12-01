@@ -1,0 +1,244 @@
+@startuml
+' The main classes, by package. Composition root: JobSeeker builds each service once and passes it
+' through constructors. Abstract classes only where several real implementations exist.
+skinparam shadowing false
+skinparam packageStyle folder
+skinparam classAttributeIconSize 0
+hide empty members
+left to right direction
+
+class JobSeeker {
+  +run(minimized: bool)
+}
+
+package "src/model" {
+  class Profile
+  class MasterCv
+  class AnswerVault {
+    +approved(key): Answer
+  }
+  class Search
+  class Company
+  enum JobState
+  class Job {
+    +state: JobState
+    +score(match)
+    +approve(approval)
+    +reject(reason)
+  }
+  class Match
+  class Tailoring {
+    +content_hash()
+  }
+  class Approval {
+    +is_valid_for(tailoring, answers): bool
+  }
+  enum ApplicationState
+  class Application {
+    +state: ApplicationState
+    +record(event)
+  }
+  class InterviewSet
+  enum MailVerdict
+  class MailMessage {
+    +verdict: MailVerdict
+  }
+  class MailDecision
+  class MailFeedback
+  class MailPipelineConfig {
+    +version
+    +restore()
+  }
+  class Run
+}
+
+package "src/database" {
+  class Database
+  class ProfileRepository
+  class JobRepository
+  class ApplicationRepository
+  class MailRepository
+  class RunRepository
+  class SettingsRepository
+}
+
+package "src/agent/LLM" {
+  abstract class Engine {
+    +argv(role, schema, mcp_config): list
+    +parse(line): RunEvent
+  }
+  class ClaudeEngine
+  class CodexEngine
+  class EngineCatalog {
+    +installed(): list
+    +choice(role)
+  }
+  class RunEvent
+  class OllamaClient {
+    +decide(state, questions)
+    +embed(texts)
+    +device(): str
+  }
+}
+
+package "src/agent/harness" {
+  class Role
+  class RoleRegistry
+  class AgentRun {
+    +start()
+    +events()
+    +cancel()
+  }
+  class Harness {
+    +run(role, payload): AgentRun
+  }
+  class ApprovalService {
+    +approve(job, tailoring, answers): Approval
+  }
+}
+
+package "src/agent/tools" {
+  class McpServer
+  class Browser
+  class SubmitGuard {
+    +allows(element): bool
+  }
+  class CvDocument {
+    +paragraphs()
+    +apply(edits): CvDocument
+    +render_pdf(path)
+  }
+  class HonestyCheck
+  class VectorStore {
+    +add(kind, ref, text)
+    +nearest(kind, text, k)
+  }
+  abstract class JobSource {
+    +fetch(search): list
+  }
+  class GreenhouseSource
+  class LeverSource
+  class AshbySource
+  class WorkableSource
+  class SmartRecruitersSource
+  class AdzunaSource
+  class CareersPageSource
+  class ThunderbirdMailbox {
+    +new_messages()
+  }
+  class HeaderRules
+  class LocalTriage
+  class MailLinker
+  class CloudGate {
+    +passes(message): bool
+  }
+  class Redactor
+  class MailTeacher {
+    +learn(feedback)
+    +propose(): MailPipelineConfig
+  }
+  class MailEvaluator {
+    +replay(config): report
+  }
+}
+
+package "src/service" {
+  class Scheduler
+  class Tray
+  class Autostart
+  class NotificationCenter
+  abstract class Notifier {
+    +send(event)
+  }
+  class DesktopNotifier
+  class TelegramNotifier
+  class EmailNotifier
+  class TelegramBot
+  class MailWatcher {
+    +check()
+  }
+}
+
+package "src/controller + src/API" {
+  class InboxController
+  class ReviewController
+  class ApplicationsController
+  class MailLogController
+  class MailLabController
+  class SettingsController
+  class ApiBlueprint
+}
+
+Engine <|-- ClaudeEngine
+Engine <|-- CodexEngine
+JobSource <|-- GreenhouseSource
+JobSource <|-- LeverSource
+JobSource <|-- AshbySource
+JobSource <|-- WorkableSource
+JobSource <|-- SmartRecruitersSource
+JobSource <|-- AdzunaSource
+JobSource <|-- CareersPageSource
+Notifier <|-- DesktopNotifier
+Notifier <|-- TelegramNotifier
+Notifier <|-- EmailNotifier
+
+JobSeeker *-- Database
+JobSeeker *-- Harness
+JobSeeker *-- Scheduler
+JobSeeker *-- Tray
+JobSeeker *-- NotificationCenter
+JobSeeker *-- MailWatcher
+
+Job --> JobState
+Job "1" o-- "0..1" Match
+Job "1" o-- "*" Tailoring
+Job "1" o-- "0..1" Application
+Application --> ApplicationState
+Application o-- "*" InterviewSet
+Approval --> Tailoring
+MailMessage --> MailVerdict
+MailMessage --> Application : linked to
+
+JobRepository ..> Job
+ApplicationRepository ..> Application
+MailRepository ..> MailMessage
+Database o-- JobRepository
+Database o-- ApplicationRepository
+Database o-- MailRepository
+
+Harness o-- RoleRegistry
+Harness o-- EngineCatalog
+Harness ..> AgentRun : creates
+AgentRun --> Engine
+AgentRun ..> RunEvent
+AgentRun ..> McpServer : launches for the role
+McpServer o-- Browser
+Browser *-- SubmitGuard
+McpServer o-- VectorStore
+McpServer o-- AnswerVault
+
+MailWatcher o-- ThunderbirdMailbox
+MailWatcher o-- HeaderRules
+MailWatcher o-- LocalTriage
+MailWatcher o-- MailLinker
+MailWatcher o-- CloudGate
+LocalTriage --> OllamaClient : Laya
+MailLinker --> VectorStore
+VectorStore --> OllamaClient : embeddings
+CloudGate o-- Redactor
+CloudGate ..> Harness : mail role, minimised
+
+NotificationCenter o-- "*" Notifier
+TelegramBot ..> ApprovalService
+Scheduler ..> MailWatcher
+ReviewController ..> ApprovalService
+MailMessage o-- "0..1" MailDecision
+MailMessage o-- "*" MailFeedback
+MailDecision --> MailPipelineConfig
+MailTeacher ..> MailFeedback : learns from
+MailTeacher --> VectorStore : examples
+MailTeacher --> MailEvaluator : replay before applying
+MailWatcher o-- MailTeacher
+MailLabController ..> MailEvaluator
+MailLabController ..> MailTeacher
+@enduml

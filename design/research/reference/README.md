@@ -1,0 +1,161 @@
+# Reference
+
+Facts the design depends on. Endpoints, sender domains and terms are re-checked before use (tasks
+D1 and M2); the registers in the database are the binding record (contracts 4 and 5).
+
+## Job sources (candidates)
+
+| Source | Kind | Endpoint (public job board feed) | Notes |
+|---|---|---|---|
+| Greenhouse | ATS | `https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true` | public board API, per company |
+| Lever | ATS | `https://api.lever.co/v0/postings/{company}?mode=json` | public postings API, per company |
+| Ashby | ATS | `https://api.ashbyhq.com/posting-api/job-board/{board}` | public job board API, per company |
+| Workable | ATS | `https://apply.workable.com/api/v1/widget/accounts/{account}` | public widget feed, per company |
+| SmartRecruiters | ATS | `https://api.smartrecruiters.com/v1/companies/{company}/postings` | public postings API, per company |
+| Adzuna | job API | `https://api.adzuna.com/v1/api/jobs/{country}/search/{page}` | free key, attribution required, limited set of countries |
+| Company career sites | browser | found per company (`https://careers.example.com`) | robots.txt, polite rate; often embed one of the ATSs above |
+
+Excluded by the sources policy: LinkedIn, Indeed, Glassdoor.
+
+## Sender register candidates (M2)
+
+Recruiting systems (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday, iCIMS, SAP
+SuccessFactors, Oracle Taleo, Teamtailor), interview scheduling tools (Calendly, GoodTime,
+ModernLoop) and assessment platforms (HackerRank, Codility, TestGorilla) send candidate mail from
+their own domains. The exact domains are collected and verified in M2, and the user can add more
+in Settings.
+
+## Claude Code headless (S1)
+
+Measured 2026-12-01 with Claude Code 2.1.332 on the signed-in account (no API key), model Haiku.
+
+- Working command: `claude -p <prompt> --output-format stream-json --verbose --json-schema <json>
+  --mcp-config <file> --strict-mcp-config --tools "" --allowedTools "<exact tool names>"
+  --permission-mode dontAsk --setting-sources "" --disable-slash-commands --no-session-persistence
+  --model <model>`, in the run's own folder, with every `CLAUDE*` environment variable removed (a
+  parent Claude Code session sets many; they must not reach the child).
+- Isolation: without `--setting-sources ""`, a CLAUDE.md in the working folder reached the model;
+  with it, it did not. `--bare` needs an API key, so it cannot use the signed-in account.
+  `--safe-mode` also removes `--mcp-config` servers. Four built-in plugins still load (agents-md,
+  telemetry, privacy, plugin-authoring); they added no tools, and an AGENTS.md did not reach the
+  model.
+- Tools: `--tools ""` removes every built-in tool; the session then has only `StructuredOutput`
+  (how `--json-schema` output is returned) and the MCP tools. Under `--permission-mode dontAsk`,
+  a tool not on `--allowedTools` is refused: a `system/permission_denied` event, an error
+  `tool_result`, and an entry in the result's `permission_denials`; the tool does not run.
+- Events (one JSON object per line): `system/init` (`tools`, `mcp_servers` with `status`,
+  `model`, `permissionMode`, `plugins`), `assistant` (content blocks `text` and `tool_use`), `user`
+  (content blocks `tool_result` with `is_error`), `system/thinking_tokens`,
+  `system/permission_denied`, `rate_limit_event`, and `result` (`subtype`, `is_error`,
+  `structured_output`, `result`, `permission_denials`, `duration_ms`, `num_turns`,
+  `total_cost_usd`, `usage`, `session_id`). The parser must pass unknown event types through.
+- Timing: about 2.3 s to the init event; 4 to 6 s for a run with two tool calls.
+- MCP Python SDK 2.x: the server class is `mcp.server.MCPServer` (FastMCP was renamed), tools with
+  the `@server.tool()` decorator, `server.run("stdio")`.
+
+## Codex headless (S2)
+
+Measured 2026-12-01 with codex-cli 0.172.0 on the signed-in account (no API key), model gpt-6-luna
+at low effort.
+
+- Working command: `codex exec --json --output-schema <schema file> -o <last message file>
+  --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules -C <run folder> -s read-only
+  -m <model> -c model_reasoning_effort="<effort>" -c project_doc_max_bytes=0 -c
+  web_search="disabled"`, the features `shell_tool view_image image_generation browser_use
+  browser_use_external browser_use_full_cdp_access computer_use in_app_browser apps plugins hooks
+  multi_agent skill_search tool_suggest sleep_tool goals remote_plugin skill_mcp_dependency_install`
+  each passed to `--disable`, and the MCP server as `-c mcp_servers.jobseeker.command=<python>`,
+  `-c mcp_servers.jobseeker.args=[...]`, `-c mcp_servers.jobseeker.enabled_tools=[...]`,
+  `-c mcp_servers.jobseeker.default_tools_approval_mode="approve"`. Stdin closed (else it waits
+  for more input).
+- `--ignore-user-config` skips the user's `config.toml` (their MCP servers, plugins, model) and
+  still uses the sign-in in the Codex home folder. Nothing in the user's Codex folder is changed.
+- Approval: in `exec`, MCP calls are refused ("requires approval, but approval policy is never")
+  unless the server's `default_tools_approval_mode` is `"approve"` (a per-tool `approval_mode`
+  also exists).
+- Allowlist: `enabled_tools` removes the other tools of the server from the session.
+- Isolation: AGENTS.md in the working folder reached the model unless `project_doc_max_bytes=0`.
+  Unknown `-c` keys are reported as an `error` item ("Codex is ignoring ... unrecognized
+  configuration settings"); `include_apply_patch_tool` and `include_plan_tool` do not exist.
+- Built-in tools that stay: `exec` (the code-mode host; switching off `code_mode_host` also removes
+  the MCP tools, which are called through it), `apply_patch`, `request_user_input`,
+  `collaboration.*` (sub-agents), a clock, and MCP resource listing. An explicit probe with them
+  could not run a command, read a system file or write a file (the read-only sandbox blocked the
+  write even with built-ins on). Hence the run watchdog.
+- Events (JSONL): `thread.started`, `turn.started`, `item.started` and `item.completed` (item types
+  `agent_message` with `text`, `mcp_tool_call` with `server`, `tool`, `status`, `arguments`,
+  `error`, `command_execution` with `command`, `status`, `exit_code`, `error` with `message`, and
+  others), `turn.completed` with `usage`, `turn.failed`. The schema output is the last
+  `agent_message` text (JSON), also written to the `-o` file.
+- Cost and timing: 12 to 20 s per run with two tool calls (33 s for a long probe); 27k to 92k input
+  tokens per run, mostly cached, several times Claude Code's, which matters for the daily budget.
+
+## browser-use 1.0 (S3)
+
+Measured 2026-12-01 with browser-use 1.0.9 and Google Chrome, on a local test form.
+
+- 1.0 removed the old API (`Agent`, `BrowserSession`). The package is now "browser-harness": a
+  daemon holding a CDP connection, helper functions (`new_tab`, `goto_url`, `page_info`, `js`,
+  `cdp`, `fill_input`, `type_text`, `press_key`, `click_at_xy`, `upload_file`, `wait_for_load`,
+  `capture_screenshot`, `drain_events`, ...), and a CLI that executes AI-written Python with those
+  helpers. Job Seeker uses only the helpers, from its own code.
+- It installs the Anthropic, OpenAI and Google AI SDKs, unused here.
+- Environment for the app: `BU_CDP_URL=http://127.0.0.1:<port>` and `BU_AUTOSPAWN=0` (attach only
+  to our Chrome), `BU_NAME=<daemon name>`, `BH_TELEMETRY=0` and `ANONYMIZED_TELEMETRY=false`
+  (telemetry to PostHog is on by default; it strips URLs and page text, but we send nothing),
+  `BH_UPDATE_CHECK=0`, `BH_TAB_MARKER=0` (else it adds a marker to tab titles), and `BH_HOME`,
+  `BH_CONFIG_DIR`, `BH_RUNTIME_DIR`, `BH_TMP_DIR` under `data/`. Start it with
+  `browser_harness.admin.ensure_daemon()` (0.2 s), stop it with `restart_daemon()`; without that
+  the daemon keeps running after Chrome closes.
+- Chrome: `google-chrome --user-data-dir=<dir> --remote-debugging-port=<port>
+  --remote-debugging-address=127.0.0.1 --no-first-run --no-default-browser-check`. `new_tab()`
+  opens a background tab, where key events were lost; `activate_tab(current_tab())` fixes it.
+- Upload with `upload_file(selector, absolute_path)` (CDP `DOM.setFileInputFiles`); a select
+  needs its value set and `input` and `change` events fired.
+- Page guard: `cdp("Page.addScriptToEvaluateOnNewDocument", source=...)` runs before the page's
+  scripts on every new document. Network guard: `cdp("Fetch.enable", patterns=[{"urlPattern":
+  "*", "requestStage": "Request"}])`, then every `Fetch.requestPaused` event from `drain_events()`
+  is answered: `Fetch.continueRequest` for GET, HEAD and OPTIONS, `Fetch.failRequest` with
+  `BlockedByClient` for the rest. Every request waits until answered, so the event pump must run
+  for as long as interception is on.
+- Test-form traps worth remembering: an element with `id="submit"` inside a form hides the form's
+  `submit()` method (DOM clobbering); the bare name `name` in page scripts is `window.name`; a
+  persistent profile serves cached test pages unless the profile or cache is reset.
+
+## Laya, the local decision model
+
+From [its Ollama page](https://ollama.com/library/laya), [its Hugging Face card](https://huggingface.co/convaiinnovations/laya)
+and [Ollama's announcement of decision models](https://ollama.com/blog/decision-models), read 2026-11-30:
+
+- A decision model from Convai Innovations: ModernBERT-large fine-tuned with a small decision head,
+  421M parameters, about 844 MB (bf16), Apache 2.0. No text generation.
+- Typed questions: `choice` (2 to 26 options, add a "none" option), `noul` (true or false with a
+  probability), `score` (ordinal rubric). Each answer has probabilities and a confidence (not the
+  chance the answer is right). Up to 64 questions per request; each question has a 512-token budget
+  for instructions, options and the text together.
+- Called with `POST http://localhost:11434/v1/systemone` (`{"model": "laya", "state": ...,
+  "questions": {...}}`); needs Ollama 0.40 or later; `ollama pull laya`. Not in the Ollama CLI or
+  client libraries yet, so the app calls the HTTP endpoint with the standard library.
+- Variants: English `421m-english`, `421m-typed-decisions`, and `322m-multilingual` (100+
+  languages).
+- Vendor figures: email triage and phishing 73.2%, intent routing 99.1%, held-out tasks zero-shot
+  65.1%. The card calls it "a fast base to specialise, not a zero-shot decision engine", and the
+  page warns not to let it be the only check on a high-stakes decision. Its guidance: keep inputs
+  short; keep dates, counting and lookups in deterministic code.
+
+## Requirements (tested versions)
+
+| What | Tested with | Used for |
+|---|---|---|
+| Linux desktop with a system tray | Ubuntu 24.04, GNOME on X11 (AppIndicator extension enabled) | tray icon, autostart, notifications |
+| Python | 3.12 | the app |
+| Claude Code | 2.1.332: `-p`, `--output-format stream-json`, `--json-schema`, `--mcp-config`, `--strict-mcp-config`, `--tools`, `--allowedTools`, `--model`, `--effort`, `--resume` | AI engine |
+| Codex | codex-cli 0.172.0: `exec` with `--json`, `--output-schema`, `-s`, `-m`, `-c`, `--ephemeral`, `--skip-git-repo-check` | AI engine |
+| Google Chrome | current stable | the agent's browser (its own profile in `data/chrome-profile`) |
+| LibreOffice | 26.8 (snap) | DOCX to PDF; the snap can only reach files under the home folder |
+| Ollama (optional) | 0.40, NVIDIA RTX 4080 Laptop GPU (12 GB) and 32 GB RAM; CPU-only also supported | Laya mail decisions and local embeddings; thresholds and the embedding model chosen by measurement in S7 and S8 |
+| Thunderbird | 161 (snap) | mail, read from its local mbox files; profile found from `profiles.ini` in `~/.thunderbird/` or `~/snap/thunderbird/common/.thunderbird/` |
+
+Thunderbird's IMAP folders are stored as mbox files (`ImapMail/<server>/<folder>`) when the
+account keeps messages on the computer (its default), which Python's `mailbox` and `email` modules
+read.

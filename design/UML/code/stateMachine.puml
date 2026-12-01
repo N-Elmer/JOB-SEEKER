@@ -1,0 +1,53 @@
+@startuml
+' A job, from discovery to the end of its application. Only the user submits (contract 2).
+skinparam shadowing false
+hide empty description
+
+state Application {
+  Submitted --> InProcess : acknowledged / assessment
+  InProcess --> Interview : invite (mail or user)
+  Submitted --> Interview
+  Interview --> Interview : next round
+  Interview --> Offer
+  Offer --> Accepted
+  Offer --> Declined
+  Submitted --> Closed : rejected / no reply after N days / withdrawn
+  InProcess --> Closed
+  Interview --> Closed
+}
+
+[*] --> Discovered
+Discovered --> FilteredOut : prefilter (location, keywords, duplicate)
+Discovered --> Scored : match role
+Scored --> Archived : below threshold
+Scored --> Tailored : tailor role
+Tailored --> ReadyForReview : honesty check run, user notified
+
+state "Ready for review" as ReadyForReview
+ReadyForReview --> Rejected : user rejects (reason kept)
+ReadyForReview --> Snoozed : user snoozes
+Snoozed --> ReadyForReview : snooze ends
+ReadyForReview --> ReadyToFill : user approves (app or Telegram)\napproval token bound to CV, letter, answers
+
+state "Ready to fill" as ReadyToFill
+ReadyToFill --> ReadyForReview : CV, letter or answers edited\n(approval voided)
+ReadyToFill --> Filling : user clicks Fill (local app only)
+Filling --> NeedsAnswer : question with no approved answer
+NeedsAnswer --> Filling : user answers and approves
+Filling --> Filled : agent hands over the window
+Filling --> Halted : confirmation page seen while agent in control
+Filled --> Filling : session expired, fill again
+Filled --> Submitted : user submits\n(user confirms, or mail confirms)
+Filled --> Abandoned : user gives up
+Halted --> Submitted : user checks: it was sent
+Halted --> ReadyToFill : user checks: not sent
+
+
+Rejected --> [*]
+Archived --> [*]
+FilteredOut --> [*]
+Abandoned --> [*]
+Accepted --> [*]
+Declined --> [*]
+Closed --> [*]
+@enduml

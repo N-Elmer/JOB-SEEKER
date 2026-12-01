@@ -1,0 +1,567 @@
+# Job Seeker Plan
+
+Updated: 2026-11-30. This is the single plan for the project: the architecture, the project layout,
+the agents, and every task by phase. The rules that bind every task are in
+[the contracts](contracts.md). The process and the current checkpoint are in
+[the SDLC](../SDLC/cycle.md). The objective is in [objective.txt](../../objective.txt).
+
+## Tracking rules
+
+- `[x]` complete and supported by recorded evidence. `[~]` partial. `[ ]` not done.
+- Task IDs are permanent and never reused. This file is the only backlog.
+- Work phase by phase, top to bottom within a phase. Phase 0 (spikes) gates the design: a failed
+  spike changes this plan before any code depends on it.
+
+## Architecture
+
+```
+                ┌──────────── tray icon (Open · Search now · Pause · Console · Quit)
+                │
+ app.py ── Flask (127.0.0.1) ── templates + static (vanilla JS, SSE for live updates)
+                │
+                ├── src/service/scheduler ── discovery, mail check, reminders (catch-up on start)
+                ├── src/service/notify ───── desktop · Telegram (two-way) · email
+                │
+                └── src/agent/harness ── one run = one headless CLI session for one role
+                          │                 stream-json / --json events ─► live console + log file
+                          ├── src/agent/LLM ── claude -p … | codex exec …   (signed-in CLI, no API key)
+                          │                └─ Ollama (local, optional, CPU or GPU): Laya decisions, embeddings
+                          └── src/agent/tools/McpServer ── tools for THAT role only
+                                    ├── browser (browser-use over CDP, dedicated Chrome profile, submit guard)
+                                    ├── sources (ATS feeds, job APIs, career pages)
+                                    ├── cv (DOCX read / edit / render), profile + approved answers
+                                    ├── vector store (embeddings in SQLite: similar jobs, answers, questions, mail)
+                                    └── mail (Thunderbird mbox: header rules, Laya, embeddings, cloud gate)
+```
+
+Four principles carry the design:
+
+1. **Deterministic first, AI where judgement is needed.** Fetching ATS feeds, deduplicating,
+   prefiltering by location and keywords, applying CV edits to the DOCX, matching and classifying
+   mail: plain Python. The AI scores matches, writes tailoring edits and cover letters, reads
+   unknown career pages, fills forms and writes interview sets. This saves the CLI's usage quota,
+   which a background agent would otherwise burn, and keeps data away from the AI where it is not
+   needed.
+2. **Permissions live in code, not in prompts.** Each role gets its own MCP tool set. Built-in CLI
+   tools (shell, file edits, web fetch) are switched off. What a role must never do, it has no tool
+   for.
+3. **Local before cloud for private data.** Mail is read by local rules, the Laya decision model
+   and local embeddings (all through Ollama, on CPU or GPU). The cloud AI (Claude Code or Codex)
+   gets a mail only when it passes the cloud gate and the user's setting allows it, and then only
+   the minimised text it needs. Without Ollama the app still works, with header rules only and a
+   warning that it may miss replies.
+4. **Object-oriented.** The domain, the persistence, the agents, the tools and the services are
+   classes with clear responsibilities, composed in one place (see [Object model](#object-model)).
+
+## Project layout
+
+A Flask MVC app written in the object-oriented paradigm: `src/model/` holds the domain classes,
+`src/database/` their persistence, `templates/` and `static/` the views, `src/controller/` and
+`src/API/` the controllers. `src/agent/` holds every agent module and `src/service/` the
+long-running pieces that are neither pages nor agents. Modules are named in snake_case after the
+class they hold (`job_repository.py` holds `JobRepository`); a small family of closely related
+classes may share one module. The folders and package markers exist (task F0); the files arrive
+with their tasks.
+
+```
+app.py                         entry point: parses arguments, `JobSeeker(...).run()`; `--minimized`
+                               for autostart
+.env.sample                    non-secret settings with placeholder values (F1)
+requirements.txt  README.md  LICENSE.txt (MIT)  .gitignore  CLAUDE.md
+src/
+  job_seeker.py                JobSeeker: the composition root; builds every service once, registers
+                               the controllers and the API, starts the scheduler and the tray
+  model/                       domain classes and their rules: Profile, MasterCv, AnswerVault, Search,
+                               Company, Job (+ JobState), Match, Tailoring, Approval, Application
+                               (+ ApplicationState), InterviewSet, MailMessage (+ MailVerdict),
+                               MailDecision (the trace), MailFeedback, MailPipelineConfig (versioned
+                               thresholds, questions, rules), Run
+  database/                    Database (connection, schema.sql), one repository per aggregate:
+                               ProfileRepository, JobRepository, ApplicationRepository,
+                               MailRepository, RunRepository, SettingsRepository; Paths
+  API/                         ApiBlueprint: JSON endpoints and SSE streams (console, inbox updates)
+  controller/                  one class per page: OnboardingController, InboxController,
+                               ReviewController, ApplicationsController, PracticeController,
+                               MailLogController, MailLabController, ConsoleController,
+                               SettingsController
+  service/                     Scheduler, Tray, Autostart, NotificationCenter with Notifier (abstract)
+                               -> DesktopNotifier, TelegramNotifier, EmailNotifier; TelegramBot;
+                               MailWatcher (runs the mail pipeline on schedule)
+  agent/
+    LLM/                       Engine (abstract) -> ClaudeEngine, CodexEngine; EngineCatalog (installed
+                               CLIs, models, efforts, the CLI's own defaults, the choice per role);
+                               RunEvent (one event format for both CLIs); OllamaClient (Laya
+                               decisions, embeddings, device status; loopback only)
+    harness/                   Role and RoleRegistry (tools, model, schema, prompt per role); AgentRun
+                               (spawn, stream, log, timeout, cancel); Harness (starts runs, budget);
+                               ApprovalService (tokens); prompts/*.md, schemas/*.json
+    tools/                     McpServer (one stdio server, `--role` picks the tool set); Browser and
+                               SubmitGuard (+ guard.js); CvDocument and HonestyCheck; VectorStore
+      sources/                 JobSource (abstract) -> GreenhouseSource, LeverSource, AshbySource,
+                               WorkableSource, SmartRecruitersSource, AdzunaSource, CareersPageSource
+      mail/                    ThunderbirdMailbox, HeaderRules, LocalTriage, MailLinker, Redactor,
+                               CloudGate, MailTeacher (feedback -> examples, lists, proposals),
+                               MailEvaluator (replay over labelled messages)
+static/CSS/  static/JS/        vanilla; one stylesheet and script per page plus common.*; page
+                               scripts are ES classes (one per page) using shared modules
+templates/                     onboarding, inbox, review, applications, application, practice,
+                               mail, mail_lab, console, settings
+tests/                         invented fixtures only (a fictional CV, fictional companies and mail)
+data/                          (git-ignored, created at first start) job-seeker.db, profile/,
+                               applications/<id>/, chrome-profile/, runs/<id>.jsonl
+design/                        this folder
+```
+
+## Object model
+
+The class diagram is [class.puml](../../UML/code/class.puml). The rules:
+
+- **Domain classes own their rules.** `Job` and `Application` move between states only through
+  their own methods, which refuse a transition the [state machine](../../UML/code/stateMachine.puml)
+  does not allow. `Approval.is_valid_for(tailoring, answers)` decides validity; nothing else does.
+- **Persistence is separate.** Repositories turn rows into domain objects and back. Domain classes
+  never touch SQL; controllers never touch SQL.
+- **Abstract base classes only where there are several real implementations:** `Engine` (Claude
+  Code, Codex), `JobSource` (each ATS, job API and career pages), `Notifier` (desktop, Telegram,
+  email). Everything else is a plain class; no interface with one implementation.
+- **Composition over inheritance.** `JobSeeker` builds each service once and passes it to what
+  needs it through the constructor. No global state, no singletons, so every class can be tested
+  with invented collaborators.
+- **Controllers are thin.** A controller reads the request, calls a model or service method, and
+  renders or returns the result.
+- **Frontend in the same spirit:** each page has one ES class (`InboxPage`, `ReviewPage`, ...) and
+  shared ES modules (`ApiClient`, `EventStream`), no framework.
+
+## Agents (roles)
+
+| Role | Runs when | Tools (MCP) | Output |
+|---|---|---|---|
+| **profile** | onboarding, profile edits | read CV text, save profile draft | profile + target searches + answers to approve |
+| **discover** | schedule, for career pages with no known ATS | browser read-only (navigate, read, extract), save postings | postings (title, location, URL, description) |
+| **match** | after each discovery batch, for jobs the embedding prefilter ranks high enough | none (input in prompt) | score 0 to 100, reasons, gaps, ghost/scam flags |
+| **tailor** | match above the user's threshold | none (CV paragraphs + job in prompt) | CV edits by paragraph id with reasons, cover letter |
+| **fill** | the user clicks Fill, with a valid approval | browser fill/select/upload/guarded click, find approved answer (by meaning), ask the user | filled form handed over; questions it could not answer |
+| **interview** | after the user confirms submission | browser read-only (company brief) | easy/medium/hard questions with STAR model answers |
+| **coach** | practice mode | none | score and feedback on an answer |
+| **triage** (local: Laya and embeddings through Ollama, not a CLI run) | every new message the header rules did not settle | none | job-related probability, kind, needs action, urgency, linked application, confidence |
+| **mail** (cloud) | job-related messages the user's setting lets through (contract 5) | none | action needed, deadline, changes to interview prep, a check of the local result |
+| **follow-up** | the user asks for a follow-up draft | none (application record in prompt, no mail content) | a short follow-up email for the user to send |
+
+Each run: the harness writes the role's MCP config, starts the CLI headless, passes the role's JSON
+schema for its output (`--json-schema` / `--output-schema`), streams events to the console and
+`data/runs/<id>.jsonl`, validates the output, and records the run (engine, model, effort, duration,
+status).
+
+## Key mechanisms
+
+**Engine invocation** (tested with Claude Code 2.1.332 and codex-cli 0.172.0)
+- Claude (verified in S1): `claude -p <prompt> --output-format stream-json --verbose --json-schema
+  <schema> --mcp-config <cfg> --strict-mcp-config --tools "" --allowedTools "<the role's exact tool
+  names>" --permission-mode dontAsk --setting-sources "" --disable-slash-commands
+  --no-session-persistence [--model] [--effort]`, started in the run's own folder with every
+  `CLAUDE*` environment variable removed. `--setting-sources ""` keeps the user's and the
+  project's settings, hooks and CLAUDE.md files out of the run; `--bare` cannot be used (it accepts
+  only an API key) and `--safe-mode` also switches off our MCP server.
+- Defence in depth, the run watchdog: for Claude, the harness reads the `system/init` event and
+  stops the run at once if its tool list is not exactly the role's tools plus `StructuredOutput`.
+  For both engines it watches every event and stops the run at once on anything outside the
+  role: a shell command, a file change, a web search, a sub-agent, a call to a tool or MCP server
+  not in the role, an unknown event or item type, or a configuration warning.
+- Codex (verified in S2): `codex exec --json --output-schema <file> -o <file> --ephemeral
+  --skip-git-repo-check --ignore-user-config --ignore-rules -C <run folder> -s read-only
+  -c project_doc_max_bytes=0 -c web_search="disabled" --disable shell_tool` (plus the other
+  tool features listed in the [reference](../reference/README.md#codex-headless-s2)) `-c
+  mcp_servers.jobseeker.command=<python> -c mcp_servers.jobseeker.args=[...] -c
+  mcp_servers.jobseeker.enabled_tools=[<the role's tools>] -c
+  mcp_servers.jobseeker.default_tools_approval_mode="approve" [-m <model>] [-c
+  model_reasoning_effort=<effort>]`, stdin closed. The user's Codex config is never read or
+  changed; only the sign-in is used.
+- Codex keeps some built-in tools that cannot be switched off (a sandboxed code host, a patch
+  tool, sub-agent tools, a clock). They are confined (shell off, read-only sandbox, and in S2 no
+  command, file read or file write got through), and the harness watchdog below covers them.
+- **Claude Code is the default engine** for every role (decided 2026-12-01: it can be locked down
+  to exactly the role's tools, and costs several times fewer tokens per run). The user can switch
+  to Codex in Settings, for all roles or per role; if the chosen CLI is not installed, the other
+  one is used and Settings says so.
+- The CLIs on `PATH` are found at runtime (an environment variable can point to another location).
+  Model and effort can be set per role (a small model for match and mail, a strong one for tailor
+  and fill), each defaulting to the CLI's own setting.
+- A daily run budget (Settings) caps background usage of the user's subscription.
+
+**Agent console**: every run's events, normalised into `RunEvent` objects, stream to the Console page
+over SSE. Settings: readable view (messages, tool calls, results) or raw JSON; also openable from
+the tray. Past runs replay from their `.jsonl` log.
+
+**Browser**: Chrome with its own profile at `data/chrome-profile` (Chrome refuses automation of
+the default profile). The user signs in once through Settings → "Open the agent's Chrome".
+browser-use drives it over CDP as a library only (verified in S3). Version 1.0 is no longer an
+LLM agent library: it is a harness whose AI writes Python that is executed as is. Job Seeker never
+exposes that: the `Browser` class calls its helper functions (`fill_input`, `upload_file`,
+`click_at_xy`, `js`, `cdp`) itself, behind narrow MCP tools. The app starts Chrome itself
+(`--user-data-dir=data/chrome-profile --remote-debugging-port=<port>
+--remote-debugging-address=127.0.0.1`, visible), attaches the harness only to that Chrome
+(`BU_CDP_URL`, `BU_AUTOSPAWN=0`), switches its telemetry and update check off, keeps its files in
+`data/`, brings the agent's tab to the front (input only lands reliably there), and stops the
+harness daemon when the browser closes (it outlives Chrome otherwise). `Browser` is the only class
+that touches browser-use, so it can be swapped for plain CDP if the library changes again.
+
+**Never submitting** (contract 2, tested in S3): no submit tool; the click tool refuses any element
+that can submit a form or is covered by another; typing never sends Enter; a page guard installed
+before the page's scripts blocks submit events, scripted submission and non-GET requests; the
+browser fails every non-GET request at the network level; the fill run ends by handing the visible
+window to the user with a banner, and the app watches the navigation that follows to detect the
+confirmation page.
+Multi-step forms: the agent fills the step, the user clicks Next, and the agent continues when the
+new step appears.
+
+**Approval**: approving (in the app or Telegram) records a token bound to the job and the hashes of
+the CV, cover letter and answers. "Fill" exists only in the local app, and only with a valid token;
+editing anything after approval voids it.
+
+**CV in the user's own style**: the Word file is the master. `CvDocument` splits it into numbered
+paragraphs (with their runs). The tailor role returns edits by paragraph id. Python applies them to
+a copy of the DOCX, keeping paragraph styles and run formatting, and can reorder bullets by moving
+paragraphs. LibreOffice (`--headless --convert-to pdf`) makes the PDF. `HonestyCheck` compares
+the edited text with the master: new dates, numbers, employers, titles, degrees or skills are
+flagged and block approval until the user accepts or removes them. The review page shows a
+paragraph diff and the PDF. A PDF-only CV is converted to DOCX by LibreOffice once, with a warning
+that its layout may shift.
+
+**Mail, privacy first** (contract 5). Thunderbird keeps each account's folders as mbox files in its
+profile (`<profile>/ImapMail/<server>/`; the profile is found from `profiles.ini`, in
+`~/.thunderbird/` or, for the snap, `~/snap/thunderbird/common/.thunderbird/`). The user picks the
+accounts and folders to watch, and how far back the first read goes. Header rules alone are
+precise but not complete: they miss a recruiter writing from a personal address or an agency, an
+interview booked through a scheduling tool, an assessment platform's invite, a reply with a vague
+subject ("Next steps", "Quick question") from a domain that differs from the company's website.
+No single signal is trusted alone, so `MailWatcher` runs the classes in `src/agent/tools/mail/`
+in five stages. Stages 1 to 4 run on the user's computer only, in memory.
+
+1. *Header rules* (`HeaderRules`). For each message after the last position read
+   (`ThunderbirdMailbox`), the headers are parsed: From, Reply-To, Subject, Date, Message-ID,
+   In-Reply-To, References, List-Id, List-Unsubscribe. The user's block list and the user's own
+   sent mail are skipped first. A message is **job-related for certain** when it is on the allow
+   list, its sender domain belongs to a company the user applied to or is in the sender register
+   (recruiting systems, scheduling tools, assessment platforms), or it replies to a thread already
+   matched. Every other message is **unsettled**.
+2. *Laya decision* (`LocalTriage`, through `OllamaClient`). Laya is a small decision model (421M
+   parameters, Apache 2.0, about 850 MB) that answers typed questions with probabilities and a
+   confidence, and does not generate text. The unsettled message's subject, sender and cleaned
+   body (quoted history and signature removed, cut to fit Laya's 512-token budget per question)
+   go to it in one request with several questions: is this about a hiring process involving the
+   recipient (true/false); which kind (received, rejection, assessment, interview, offer,
+   recruiter outreach, job alert, other job mail, not job mail, none of these); does it need a
+   reply or action (true/false); how urgent (score).
+3. *Embedding signals* (`MailLinker`, through `VectorStore`). The same text is embedded locally
+   and compared with (a) the user's applications (company, role, job description) and (b) the
+   job-related messages the user already confirmed. The best application link and both
+   similarities become two more independent signals.
+4. *Fusion* (deterministic code, thresholds from S7). Tuned for **recall**: a message is
+   job-related if any signal says so above its low threshold; **job-related for certain** only
+   when the rules said so, or Laya is confident and the message links to an application, or the
+   user confirmed it; otherwise **possibly job-related**, listed for the user to confirm (a
+   mistake costs a click, not a missed interview). When every signal is low, the message is
+   forgotten: nothing about it (no text, no vector, no sender, no subject) is stored, logged or
+   sent; only the read position is kept. Classification of kept messages uses Laya's kind plus
+   local rules (an attached calendar invite means interview); dates and deadlines come from
+   deterministic code (calendar files, date parsing), as Laya's own guidance advises. The
+   tracker, reminders and notifications are updated from this alone.
+5. *Cloud gate* (`CloudGate`, `Redactor`). Tuned for **precision**: only a message that is
+   job-related for certain and linked to an application (or confirmed by the user) can pass, and
+   then only by the user's setting "Job-related emails and the cloud AI": **Never**, **Ask** (the
+   default: the message waits in the Mail log until the user allows it, in the app or Telegram),
+   **Automatically**. A possibly job-related message never passes before the user confirms it.
+   What passes is minimised to what the mail role needs: quoted history, signatures, other
+   recipients, phone numbers, postal addresses, tracking links and attachments (names kept) are
+   removed. The mail role works out the action needed, updates interview prep from what the
+   invite says, and checks the local result. It receives that one minimised message and the
+   linked application's summary, nothing else from the mailbox.
+
+*Local device.* Ollama uses a supported GPU when it finds one and the CPU otherwise; Laya is small
+enough to run quickly on a CPU. Settings shows which device Ollama is using and offers "Local AI
+device: Automatic (GPU when available) / CPU only".
+
+*Measured, not assumed* (spikes S5, S7, S8): an invented, labelled message set covering every
+case above, and optionally the user's own mailbox, evaluated on the user's computer with nothing
+leaving it and nothing written into the repository. Two numbers decide the thresholds, both
+targeted at zero on the test set: **missed job-related messages** (recall of stages 1 to 4) and
+**messages that would wrongly pass the cloud gate** (not job-related, or not about the linked
+application). Laya's published figures (73.2% on the vendor's email triage tasks, and its own
+warning not to make it the only check on high-stakes decisions) are why it is one signal among
+three, never the only one. If measurements fall short, Laya can be specialised on the user's
+locally confirmed labels (N2); the multilingual variant serves non-English mail.
+
+The Mail log page lists every job-related and possibly job-related message, the stage and signals
+that settled it, its classification, and whether it went to the cloud AI.
+
+**Mail feedback loop (teaching the pipeline).** Every result the pipeline produces can be judged,
+and every judgement makes it better, on the user's computer only:
+
+- *Like and Dislike* on every kept message in the Mail log (and on mail notifications in
+  Telegram). Dislike asks what was wrong, in one click: not about a job; wrong kind (pick the
+  right one); wrong application (pick the right one); wrong date or deadline (correct it); should
+  have been certain (no need to ask me); **should not have gone to the cloud**.
+- *Find a missed email.* A forgotten message is not in the Mail log, so the user searches the
+  watched folders by sender or subject words (headers only, on demand, nothing kept from the
+  search), picks the missed message and marks it job-related.
+- *A "should not have gone to the cloud" report is an incident:* the cloud setting drops from
+  Automatically to Ask until the user reviews it, the user is notified, and the gate thresholds
+  are tightened before anything else passes.
+- *What the feedback teaches* (`MailTeacher`):
+  1. *Examples, at once.* A liked or corrected job-related message becomes a labelled example in
+     the vector store, so the similarity signal improves with every click. A message marked "not
+     about a job" is forgotten as before; only if the user ticks "keep as a teaching example" is
+     its vector kept as a negative example. Either way its signal scores (rule hit, Laya
+     probabilities, similarities, with no text, sender, subject or id) are kept as an anonymous
+     number row for calibration.
+  2. *Lists.* A sender marked job-related joins the allow list; a sender marked "not about a job"
+     three times is proposed for the block list.
+  3. *Thresholds.* From the labelled history, new thresholds for each signal are computed: the
+     strictest gate and the loosest detection that keep zero misses and zero wrong passes on
+     every labelled example.
+  4. *Laya's questions.* The question wording and option descriptions sent to Laya are editable
+     data, versioned like the thresholds.
+  5. *Laya itself*, specialised on the labelled examples (N2), only when the measurements call
+     for it.
+- *Replay before every change* (`MailEvaluator`, the S7 test bench kept as a class): any change,
+  from the teacher or by hand (thresholds, questions, rules, sender register, model, redaction),
+  is replayed over the invented test set and the user's labelled history first. It is applied only
+  if it adds no miss and no wrong pass, and shows the before and after numbers. Setting "Apply
+  mail improvements": **Ask** (default) or **Automatically when the replay is clean**. Every
+  pipeline configuration is kept as a version, and any earlier one can be restored in one click.
+
+**Mail lab (digging in by hand).** A page for inspecting and improving the pipeline directly:
+- *Decision trace* for any kept message: which rule fired, each Laya answer with its
+  probabilities, the nearest examples and their similarities, the fusion result, the gate result,
+  what the redactor removed, and the exact text that went to the cloud, if any.
+- *Metrics over time:* likes and dislikes, misses found, wrong passes reported, estimated recall
+  and precision per stage, per signal and per configuration version.
+- *Tuning with what-if:* edit the thresholds, Laya questions, rules, sender register and redaction
+  patterns; see the replay result before saving; restore an earlier version.
+- *Export and import* of the labelled examples and traces as JSONL into `data/exports/` (local,
+  git-ignored) for analysis outside the app, and import of corrected labels back.
+
+Follow-up: after a
+number of days with no reply (Settings), a reminder; the follow-up role drafts a short email from
+the application record alone, which the user sends from their own mail client (a `mailto:` link).
+The app never sends mail to employers.
+
+**Vector store (embeddings in SQLite, no separate database server).** `VectorStore` keeps vectors
+from a local embedding model (through Ollama; the model is chosen in S8, small enough for a CPU)
+in SQLite as float32 blobs (`embedding` table) and searches them by cosine similarity with numpy.
+A few thousand jobs, answers, questions and confirmed job emails take milliseconds
+(`ponytail:` brute force, sqlite-vec when a search measurably slows). Vectors are kept only for
+job-related content: a forgotten message leaves no vector. Uses, each one deterministic Python or
+a narrow MCP tool:
+- *Prefilter:* rank new jobs by similarity to the CV and the target searches, so only the best go
+  to the match role (saves quota), and lower jobs similar to ones the user rejected.
+- *Near-duplicates:* the same job posted on a company site and a job board.
+- *Approved answers by meaning:* "Do you require sponsorship?" finds the approved answer to "Are
+  you authorised to work in <COUNTRY>?". The fill role gets the closest approved answers with their
+  scores and must still ask the user when none fits (contract 3).
+- *Interview prep:* reuse questions and practice history from similar jobs.
+- *Mail:* stage 3 above (link to the right application, similarity to confirmed job emails).
+
+Without Ollama, SQLite's built-in full-text search (FTS5) stands in, matching words instead of
+meaning.
+
+**Notifications**
+
+| Event | Desktop | Telegram | Email |
+|---|---|---|---|
+| New matches ready for review | yes (batched) | yes, with Approve / Reject / Snooze buttons | daily digest |
+| Employer reply: interview, assessment, offer | yes | yes, urgent | yes, immediately |
+| Possibly job-related email to confirm | yes | yes, with Yes / No buttons | no |
+| Job-related email waiting for consent to use the cloud AI | yes | yes, with Allow / Keep local buttons | no |
+| Mail incident: a message reported as wrongly sent to the cloud | yes | yes, urgent | yes, immediately |
+| Mail improvement proposed (with its replay result) | yes | yes | digest |
+| Agent needs an answer (unknown form question) | yes | yes, the user can reply | no |
+| Deadline or follow-up reminder | yes | yes | digest |
+| Run failed or budget reached | yes | yes | no |
+
+Mail notifications name the company, the job and the kind of reply only, never the mail's
+content. Per-event settings, and quiet hours. Telegram: a bot the user creates with BotFather,
+long polling (no public server), paired to the user's chat with a one-time code shown in Settings;
+messages from any other chat are ignored. Email: sent to the user's own address through their
+provider's SMTP server with an app password (decided 2026-11-30), kept in the system keyring
+(GNOME Keyring through Secret Service).
+
+**Background running**: an autostart entry (`~/.config/autostart/`) starts `app.py --minimized`
+(togglable in Settings). The tray icon uses AppIndicator (on GNOME this needs the AppIndicator
+extension). The scheduler is a stdlib thread that keeps its next-run times in the database, so
+runs missed while the PC was off happen at the next start.
+
+## Phases
+
+### Phase 0: spikes (each answers one question, then is thrown away)
+
+- [x] S1 Claude Code headless with our stdio MCP server, built-in tools off, `--json-schema`
+      output, stream-json parsed live. Evidence 2026-12-01 (Claude Code 2.1.332, Haiku, signed-in
+      account, no API key; `spikes/s1/`, `logs/s1.log`): the session's tools were exactly our two
+      plus `StructuredOutput`; built-in Bash, Read and WebFetch did not exist; a tool left off the
+      allowlist was refused and recorded in `permission_denials` and never ran; the schema output
+      arrived in `result.structured_output`; a canary CLAUDE.md leaked without isolation and not
+      with `--setting-sources ""`; `--safe-mode` disabled our MCP server; 2.3 s to start, 4 to 6 s
+      per run. Findings in the [reference](../reference/README.md#claude-code-headless-s1).
+- [x] S2 Codex the same: `exec --json`, `--output-schema`, MCP server passed by `-c` without
+      touching the user's Codex config, MCP tool calls allowed under exec's approval policy.
+      Evidence 2026-12-01 (codex-cli 0.172.0, gpt-6-luna at low effort, signed-in account, no API
+      key; `spikes/s2/`, `logs/s2.log`): our MCP calls needed
+      `default_tools_approval_mode="approve"` (else refused: "approval policy is never");
+      `enabled_tools` removed a tool from the session entirely; a canary AGENTS.md leaked in the
+      control run and not with `project_doc_max_bytes=0`; in the control run (built-ins on) an
+      explicit probe ran shell commands and read a system file, while with isolation the same
+      probe got no command, no file read and no file write; switching off `code_mode_host` also
+      removes the MCP tools, so it stays on; schema output arrived as the final message; 12 to 20 s
+      per run and 27k to 92k input tokens (several times Claude's). Findings in the
+      [reference](../reference/README.md#codex-headless-s2).
+- [x] S3 browser-use as a library (no LLM) attached over CDP to Chrome on `data/chrome-profile`:
+      navigate, read, fill, upload, and the submit guard blocking a test form. Evidence 2026-12-01
+      (browser-use 1.0.9, Google Chrome on a throwaway profile, visible; `spikes/s3/`,
+      `logs/s3.log`): 24 of 24 checks on three consecutive runs. Read the form's fields, filled
+      text, chose an option, uploaded a file, with no request sent. The guarded click refused all
+      five submit paths (submit button, button with no type, image input, a "Send" div posting
+      with fetch, an "Apply now" link calling requestSubmit) and allowed a step button and a
+      checkbox. Bypassing it on purpose, every attack provably reached the page and was stopped by
+      the page guard (submit events, the checkbox's hidden form.submit(), requestSubmit, fetch
+      POST, Enter in a text field). With the page guard off, the network guard alone failed the
+      POST. After hand-over the submit reached the server and the confirmation page was detected.
+      Found: browser-use 1.0 changed its whole API; input is lost in a background tab; the harness
+      daemon outlives Chrome; telemetry is on by default. Findings in the
+      [reference](../reference/README.md#browser-use-10-s3).
+- [ ] S4 Edit a copy of a real-looking CV DOCX by paragraph id, keep its formatting, convert with
+      LibreOffice (including the snap), compare the PDF with the original by eye.
+- [ ] S5 Read one Thunderbird mbox folder incrementally while Thunderbird runs: headers first,
+      bodies only for unsettled messages, in memory; confirm forgotten messages leave no trace.
+- [ ] S6 Tray icon on GNOME (AppIndicator backend), autostart minimised.
+- [ ] S7 Mail mining accuracy, tested together with the user before any mail code is built on
+      it: an invented, labelled message set (recruiting systems, recruiters from personal
+      addresses and agencies, scheduling and assessment tools, vague subjects, newsletters, job
+      alerts, personal mail, non-English mail). Measure header rules alone, then with Laya
+      (`/v1/systemone`, CPU and GPU speed), then with the embedding signals, then the fusion.
+      Report missed job-related messages and messages that would wrongly pass the cloud gate,
+      both targeted at zero. Optional second run on the user's own mailbox, on their computer,
+      results kept out of the repository. Pick the thresholds and the Laya variant. Keep the test
+      bench: it becomes `MailEvaluator` (M7).
+- [ ] S8 Embeddings: candidate local embedding models on an invented CV, jobs and form questions;
+      check the answer lookup finds paraphrased questions and the prefilter ranks sensibly.
+
+### Phase 1: foundation
+
+- [x] F0 Repository skeleton: folders and package markers, MIT licence, README, `.gitignore`
+      (`data/` and `.env` ignored).
+- [ ] F1 `app.py` and the `JobSeeker` composition root, `Database` and the repositories,
+      `.env.sample` with placeholders, SQLite schema (see
+      [E-R](../../UML/code/E-R.puml)), `data/` created at first start, localhost-only binding and
+      request token (contract 7).
+- [ ] F2 `agent/LLM`: engine detection, models, efforts, per-role choice.
+- [ ] F3 `agent/harness`: run, stream, log, timeout, cancel, daily budget; role table; output
+      validation.
+- [ ] F4 Console page: live SSE, readable or raw, replay of past runs; tray entry.
+- [ ] F5 Tray, autostart, start minimised; Settings page (engine, schedule, pause, budget,
+      console mode, autostart).
+- [ ] F6 Onboarding: CV upload (DOCX, PDF), profile role questionnaire, target searches, approved
+      answers vault (contract 3).
+- [ ] F7 `OllamaClient` (loopback only, local models only, contract 1: Laya decisions through
+      `/v1/systemone`, embeddings, which device Ollama uses) and `VectorStore` (embedding table,
+      cosine search, FTS5 fallback); Settings: decision model, embedding model, local AI device,
+      Ollama status.
+
+### Phase 2: discovery
+
+- [ ] D1 Source register (contract 4) and adapters: Greenhouse, Lever, Ashby, Workable,
+      SmartRecruiters; Adzuna for the countries it covers. The register grows per target country
+      as the user's searches name new countries (decided 2026-11-30).
+- [ ] D2 Company watchlist: the user adds a company -> find its careers page -> detect a known ATS
+      and use its feed, else the discover role reads the page (read-only, polite rate, robots.txt
+      respected).
+- [ ] D3 Company suggestions: the agent proposes employers in the user's target area and field;
+      the user adds the ones they want.
+- [ ] D4 Normalise, fingerprint, deduplicate (URL, company + title + location, then
+      near-duplicates by embedding), prefilter (location, keywords, similarity to the CV).
+- [ ] D5 Match role: score, reasons, gaps, ghost and scam flags.
+- [ ] D6 Scheduler with catch-up; Inbox page; desktop notifications.
+
+### Phase 3: tailoring and review
+
+- [ ] T1 `CvDocument`: paragraphs, edits, reorder, render PDF; `HonestyCheck`.
+- [ ] T2 Tailor role: CV edits and cover letter (cover letter rendered from a DOCX made in the CV's
+      style).
+- [ ] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will
+      need; Approve / Edit / Reject (with reason) / Snooze.
+- [ ] T4 Approval tokens.
+- [ ] T5 Telegram bot: pairing, notifications, inline buttons, replies to agent questions;
+      email notifications (SMTP app password in the keyring).
+- [ ] T6 Learning from the user's decisions: rejection reasons and edits refine the searches and
+      prefilter (shown as proposed changes, never applied silently).
+
+### Phase 4: filling and records
+
+- [ ] A1 Fill role with every guard layer (contract 2, as built in S3, plus layer 6 and the
+      network guard's event pump running for the whole fill); handover banner; multi-step continuation;
+      unknown questions asked to the user and, once answered, saved for approval.
+- [ ] A2 Application record: posting snapshot (HTML, text, PDF print of the page), URL, CV and
+      cover letter files, answers given, timestamps.
+- [ ] A3 Submission confirmation: the user confirms in the app, or a matched "application
+      received" email confirms it (Phase 6).
+- [ ] A4 Applications page: tracker board (Submitted -> ... -> Offer / Closed), timeline.
+
+### Phase 5: interview preparation
+
+- [ ] I1 Interview role: company brief plus easy, medium and hard sets, each question with a
+      model answer built from the user's CV (STAR where it fits).
+- [ ] I2 Practice mode: one question at a time, answered by typing (or by voice where the browser
+      supports it; contract 6), the coach role scores the answer against the model answer.
+
+### Phase 6: mail
+
+- [ ] M1 `ThunderbirdMailbox`: profile discovery, account and folder choice in Settings,
+      incremental reading of mbox folders, headers first.
+- [ ] M2 Header rules: sender register (recruiting systems, scheduling tools, assessment
+      platforms), applied-company domains, thread matching, allow and block lists.
+- [ ] M3 `LocalTriage` (Laya), `MailLinker` (embeddings) and the fusion with the thresholds
+      chosen in S7; local classification and dates; "possibly job-related" confirmation; Mail
+      log page. Before building: test the whole concept with the user (missed messages and
+      wrongly passed messages, contract 5).
+- [ ] M4 `CloudGate` and `Redactor`; the "Job-related emails and the cloud AI" setting (Never /
+      Ask / Automatically) with consent from the app or Telegram; the mail role; tracker updates,
+      deadlines, urgent notifications.
+- [ ] M5 Follow-up: no-reply reminders, follow-up drafts sent by the user from their own mail
+      client.
+- [ ] M6 Feedback: Like and Dislike with reasons on every kept message (Mail log and Telegram);
+      "Find a missed email"; the incident path for a wrong cloud pass.
+- [ ] M7 `MailTeacher` and `MailEvaluator`: examples into the vector store, list proposals,
+      threshold calibration, versioned `MailPipelineConfig`, replay before every change, the
+      "Apply mail improvements" setting, restore an earlier version.
+- [ ] M8 Mail lab page: decision traces, metrics over time, what-if tuning, JSONL export and
+      import in `data/exports/`.
+
+### Phase 7: insights
+
+- [ ] N1 Skills-gap report across all matches: what is asked for most that the user lacks.
+- [ ] N2 Specialise Laya on the user's locally confirmed mail labels, on their computer, only if
+      S7 and M3 measurements call for it.
+
+## Decisions
+
+- 2026-11-30: MIT licence. No personal data and no references to other projects in the
+  repository (contract 9).
+- 2026-11-30: email notifications through the user's own SMTP server with an app password in the
+  system keyring.
+- 2026-11-30: job APIs are added to the source register per target country (D1).
+- 2026-11-30: mail is settled by header rules, then local signals through Ollama for everything
+  the rules cannot settle; the cloud AI sees a job-related message only by the user's setting
+  (contract 5). Ollama is optional; without it, header rules only.
+- 2026-11-30: no separate vector database server: a vector store of local embeddings in SQLite,
+  searched with numpy.
+- 2026-11-30: object-oriented paradigm throughout (Object model above; contract 1).
+- 2026-12-01: browser-use 1.0 is kept, used only through its helper functions inside `Browser`
+  (never its execute-Python harness); a network-level guard joins contract 2 as layer 7 (after
+  S3).
+- 2026-12-01: Claude Code is the default engine; Codex is available as a switch, for all roles or
+  per role (after S1 and S2).
+- 2026-12-01: a feedback loop teaches the mail pipeline (Like and Dislike, missed mail, incidents),
+  with replay before every change, versioned configurations and a Mail lab for manual work
+  (contract 5).
+- 2026-11-30: the local decision model is Laya through Ollama, on CPU or GPU, combined with header
+  rules and embeddings; the cloud gets only minimised, job-related messages (contract 5).

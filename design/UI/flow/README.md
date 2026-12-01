@@ -1,0 +1,46 @@
+# UI flow
+
+Pages (one template, one stylesheet and one script each; shared header with the agent status and a
+link to the console):
+
+| Page | What it shows | Leads to |
+|---|---|---|
+| **Onboarding** (first start) | CV upload; the profile agent's questions as a chat; target searches; approved answers vault | Inbox |
+| **Inbox** | New matches as cards: title, company, location, score, top reasons, gaps, flags | Review |
+| **Review** | Left: job description and original link. Middle: reasons, gaps, flags, form questions and the answers that will be used. Right: tabs for CV diff, CV PDF, cover letter. Actions: Approve, Edit, Reject (reason), Snooze | Inbox; Applications (after Fill) |
+| **Applications** | Tracker board: Ready to fill, Filled (waiting for the user), Submitted, In process, Interview, Offer, Closed | Application |
+| **Application** | Posting snapshot, URL, CV and cover letter used, answers given, timeline (user and mail), Fill button (Ready only), follow-up draft, interview prep | Practice |
+| **Practice** | One question at a time, difficulty filter, the user's answer, score, model answer | Application |
+| **Mail log** | Every kept message: date, sender, subject, the stage and rule that settled it (header rule or local model), classification, linked application, cloud AI status (kept local / waiting for consent / sent). "Possibly job-related" messages to confirm (Yes / No). Actions: Like, Dislike (with what was wrong), Allow for the cloud AI, Keep local, Delete, Allow or Block sender, Find a missed email, Open in Mail lab | Application; Mail lab |
+| **Mail lab** | Decision trace of any kept message (rule, Laya answers and probabilities, nearest examples, fusion, gate, what was redacted, exact text sent to the cloud); metrics over time per stage, signal and configuration version; what-if tuning of thresholds, Laya questions, rules, sender register and redaction with a replay before saving; proposals from the teacher; configuration versions with restore; JSONL export and import | Mail log |
+| **Console** | Runs list; live or replayed run in readable or raw view; cancel | (none) |
+| **Settings** | Engine (Claude Code by default, or Codex) for all roles or per role, model and effort per role; schedule, quiet hours, pause, budget; searches and company watchlist; sources; notifications and Telegram pairing; email (SMTP); mail accounts and folders, allow and block lists, "Job-related emails and the cloud AI" (Never / Ask / Automatically); decision model, embedding model, local AI device (Automatic / CPU only) and Ollama status; "Apply mail improvements" (Ask / Automatically when the replay is clean); the agent's Chrome (open to sign in); autostart; console mode | (none) |
+
+## Main flow
+
+```
+PC starts ─► tray (minimised) ─► scheduler: discover ─► match ─► tailor ─► notify (desktop, Telegram, email)
+                                                                      │
+             phone (Telegram): Approve / Reject / Snooze ◄────────────┤
+                                                                      ▼
+             PC: Review page ─► Approve ─► Applications: "Ready to fill"
+                                                │ the user clicks Fill (local app only)
+                                                ▼
+                     visible Chrome: agent fills step by step ─► banner "Your turn: review and submit"
+                                                │ the user submits
+                                                ▼
+             "Did you submit?" / mail confirms ─► Submitted ─► interview prep ─► Practice
+                                                │
+             Thunderbird files ─► header rules ─► job-related for certain ───────────────┐
+                                        │ unsettled                                     │
+                                        ▼                                               │
+             Laya + embeddings (Ollama, in memory) ─► not a job ─► forgotten, no trace
+                                        │ job-related / possibly (user confirms)        │
+                                        ▼                                               ▼
+                         local classification ─► tracker, notifications, follow-up reminders
+                                        │ cloud gate (certain + linked) and setting: Ask ─► Allow
+                                        ▼
+                         minimised message ─► mail role (cloud): action needed, interview prep
+```
+
+The job and application states are in [the state machine](../../UML/code/stateMachine.puml).

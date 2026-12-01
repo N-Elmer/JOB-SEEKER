@@ -1,0 +1,94 @@
+I want to build an AI agent that searches for job openings for me, on its own, in the areas I choose
+(country, city, remote), even when I have not asked it to search. I will give more details as
+follows:
+
+- The agent takes my CV (Word and PDF) and asks me questions about the jobs I want.
+- It searches for jobs that match my description and my CV, by itself, on a schedule.
+- For each good match it tailors my CV to the job description, in the same visual style as my own
+  CV, then shows me a preview: the job, its description, why it matches, what I lack, and the CV
+  copy (edited or not) and cover letter it wants to use.
+- Only with my clear permission does it prepare the application. It fills in the form, and I click
+  Submit myself. The agent never submits an application.
+- It keeps a copy of every job description, its web address, the CV and cover letter used, and the
+  answers given in the form.
+- After I apply, it creates mock interviews for that job (easy, medium and hard), each with model
+  answers built from my real experience, and lets me practise them.
+- It watches my mail client (Thunderbird) for replies from employers about my applications, keeps
+  my application tracker up to date and helps me follow up. My mail never leaves my PC unless I
+  allow it: employer replies are picked out by their headers and a local model, and the cloud AI
+  sees one only if I allow it.
+- It keeps me informed wherever I am: desktop notifications, Telegram (where I can also reply:
+  approve, reject, snooze, answer its questions) and email.
+
+- The way the system should work, on a very high level, and from my perspective:
+--> The app starts minimised with my PC, shows an icon in the system tray, and runs in the background.
+--> The first time, I upload my CV and answer the agent's questions: the jobs I want, where, my
+    salary expectations and the answers to standard application questions (work authorisation,
+    visa, notice period, and so on), which I approve once.
+--> The agent searches on a schedule. New matches arrive in my inbox in the app, and I get notified.
+--> I open a match and review it: the job, the match reasons and gaps, the CV changes as a diff,
+    the CV and cover letter previews. I approve, edit, reject (with a reason) or snooze it.
+--> When I am at my PC, I click "Fill" on an approved job. The agent fills the form in a visible
+    Chrome window, hands it back to me, and I review and submit it.
+--> The application moves to my tracker. Interview preparation is created for it. Employer
+    replies update its status, and I am reminded to follow up when there is no reply.
+
+- No heavy frameworks: Flask/Python for the backend, plain HTML, CSS and vanilla JavaScript for
+  the frontend. Local only: SQLite and files on my PC.
+- Object-oriented programming throughout, in the backend and the frontend.
+- The AI is the Claude Code or Codex command line assistant I already have installed and signed in
+  to. No API keys. Claude Code is the default; I can switch to Codex, and choose the model and
+  effort, in Settings.
+- The agent uses the browser through browser-use, with its own Chrome profile that I sign in to
+  once, so it can use my accounts on job sites and company career sites.
+- I can watch what the headless agent is doing: its output is shown live in the app and kept in a
+  log file.
+
+---
+SOURCES POLICY:
+- Only sources that permit automated access: public job APIs and ATS job board feeds whose terms
+  allow it, and companies' own career sites.
+- No LinkedIn, Indeed or Glassdoor: their terms forbid automated access and they restrict accounts
+  they catch.
+
+---
+HONESTY POLICY:
+- The CV tailoring may reorder, rephrase and emphasise. It never invents skills, titles, employers,
+  qualifications or dates. A requirement I do not meet is shown as a gap, never papered over.
+- Sensitive form answers (work authorisation, salary, visa, notice period, demographic and EEO
+  questions) come only from the answers I approved. The agent never improvises them; it leaves the
+  field empty and asks me.
+
+---
+MAIL PRIVACY POLICY:
+- Message headers are checked first, on my PC, to find replies from employers. A message the
+  headers cannot settle is read only on my PC, by the Laya decision model and a vector store of
+  local embeddings (both through Ollama, on the GPU when there is one, else on the CPU), which
+  decide together whether it is about a job. Nothing about a message that is not about a job is
+  stored or sent anywhere.
+- The cloud AI gets only what it needs: a job-related message, stripped of everything it does not
+  need, and only if I allow it.
+- A job-related message is classified on my PC first. The cloud AI (whose servers I do not
+  control) sees it only if I allow it, in Settings or message by message.
+- Missing an employer's reply is worse than a false alarm: the filtering is measured, and anything
+  uncertain is shown to me to confirm.
+- The mail mining teaches itself from me: I can like or dislike every result (and say what was
+  wrong), report an email it missed, and see why it decided what it did. My feedback improves it,
+  every change is tested against what it learned before it is applied, and I can dig into its data
+  and tune it by hand. All of this stays on my PC.
+
+---
+OPEN SOURCE:
+- MIT licence. The project must be shareable as is: no personal data and no references to other
+  projects anywhere in it. Wherever personal data is needed, the code has a placeholder, and each
+  user enters their own data in the app.
+
+---
+PROJECT LAYOUT:
+- A Flask MVC app in the object-oriented paradigm (app.py, src/job_seeker.py, src/model,
+  src/database, src/API, src/controller, templates, static/CSS, static/JS, tests, design), with
+  src/service for the tray, scheduler, notifications and mail watcher, and
+  src/agent holding every agent module, in three folders:
+    src/agent/LLM/       the AI engines (Claude Code, Codex)
+    src/agent/harness/   running agent sessions: roles, prompts, permissions, output, logs
+    src/agent/tools/     what the agents can use: the MCP server, browser, job sources, CV, mail

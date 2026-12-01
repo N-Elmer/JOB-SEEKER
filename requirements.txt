@@ -1,0 +1,3 @@
+# Python dependencies, pinned. Install into venv: python -m pip install -r requirements.txt
+mcp==2.3.0          # MCP server SDK (2.x: mcp.server.MCPServer); the tools agent runs can use
+browser-use==1.0.9    # the agent's browser: its browser-harness helpers over CDP, used as a library only (no LLM, no exec)

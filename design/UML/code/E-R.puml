@@ -1,0 +1,286 @@
+@startuml
+' The SQLite schema (src/database/schema.sql). Files (CVs, snapshots, run logs) live under data/
+' and are referenced by path.
+skinparam shadowing false
+hide circle
+skinparam linetype ortho
+
+entity profile {
+  *id : 1 (single row)
+  --
+  name
+  email
+  phone
+  links
+  summary
+  master_cv_docx
+  master_cv_pdf
+  cv_paragraphs_json
+}
+entity answer {
+  *key
+  --
+  question
+  answer
+  approved_at
+  updated_at
+}
+entity search {
+  *id
+  --
+  titles
+  keywords
+  locations
+  remote
+  salary_min
+  min_score
+  active
+}
+entity source {
+  *id
+  --
+  name
+  kind (ats/api/careers)
+  terms_url
+  terms_checked_on
+  attribution
+  enabled
+}
+entity company {
+  *id
+  --
+  name
+  website
+  careers_url
+  ats
+  ats_board
+  watch
+  suggested_by_agent
+}
+entity job {
+  *id
+  --
+  source_id
+  company_id
+  url
+  title
+  location
+  posted_at
+  description_text
+  snapshot_dir
+  fingerprint
+  first_seen
+  state
+}
+entity match {
+  *job_id
+  --
+  score
+  reasons_json
+  gaps_json
+  flags_json
+  run_id
+}
+entity tailoring {
+  *id
+  --
+  job_id
+  cv_docx
+  cv_pdf
+  letter_docx
+  letter_pdf
+  diff_json
+  honesty_flags_json
+  content_hash
+  run_id
+}
+entity approval {
+  *id
+  --
+  job_id
+  tailoring_id
+  answers_hash
+  channel
+  approved_at
+  voided_at
+}
+entity application {
+  *id
+  --
+  job_id
+  tailoring_id
+  approval_id
+  filled_at
+  submitted_at
+  confirmed_by (user/mail)
+  answers_given_json
+  record_dir
+  state
+}
+entity event {
+  *id
+  --
+  application_id
+  at
+  kind
+  source (user/mail/agent)
+  detail
+}
+entity interview_set {
+  *id
+  --
+  application_id
+  level (easy/medium/hard)
+  brief
+  questions_json
+}
+entity practice {
+  *id
+  --
+  interview_set_id
+  question_no
+  answer
+  score
+  feedback
+  at
+}
+entity mail_message {
+  *message_id
+  --
+  ' job-related and possibly job-related messages only: forgotten ones leave no row
+  account
+  folder
+  at
+  sender
+  subject
+  thread_ids
+  settled_by (header rule/fusion/user)
+  matched_rule
+  laya_probability
+  laya_kind
+  link_similarity
+  verdict (certain/possibly)
+  confirmed_by_user
+  kind
+  application_id
+  deadline
+  cloud_ai_status (local/waiting/sent)
+}
+entity embedding {
+  *kind (job/cv/answer/question/mail)
+  *ref_id
+  --
+  model
+  dim
+  vector (float32 blob)
+  text_hash
+}
+entity mail_decision {
+  *message_id
+  --
+  config_version
+  trace_json (rule, Laya answers, similarities, fusion, gate, redactions)
+  sent_text (only if it went to the cloud)
+}
+entity mail_feedback {
+  *id
+  --
+  message_id
+  verdict (like/dislike)
+  reason (not_job/wrong_kind/wrong_application/wrong_date/should_be_certain/wrongly_sent)
+  correction_json
+  at
+}
+entity mail_example {
+  *id
+  --
+  label (job/not_job)
+  kind
+  application_id
+  vector_ref (job examples; not_job only when the user ticked it)
+  signals_json (anonymous scores)
+  source (feedback/missed/test set)
+}
+entity mail_config {
+  *version
+  --
+  thresholds_json
+  laya_questions_json
+  rules_json
+  created_at
+  created_by (teacher/user)
+  replay_json (misses, wrong passes, before and after)
+  active
+}
+entity mail_rule {
+  *id
+  --
+  kind (allow/block/ats_domain)
+  value (address or domain)
+  added_by (user/register)
+}
+entity mail_cursor {
+  *account_folder
+  --
+  mbox_offset
+  mtime
+}
+entity decision {
+  *id
+  --
+  job_id
+  verdict (reject/snooze/edit)
+  reason
+  at
+}
+entity run {
+  *id
+  --
+  role
+  engine
+  model
+  effort
+  started
+  ended
+  status
+  log_path
+  job_id
+  error
+}
+entity notification {
+  *id
+  --
+  channel
+  event
+  ref
+  sent_at
+  reply
+}
+entity schedule {
+  *task
+  --
+  every_minutes
+  next_run
+  last_run
+  paused
+}
+
+source ||--o{ job
+company ||--o{ job
+job ||--o| match
+job ||--o{ tailoring
+job ||--o{ approval
+tailoring ||--o{ approval
+job ||--o| application
+application ||--o{ event
+application ||--o{ interview_set
+interview_set ||--o{ practice
+application ||--o{ mail_message
+mail_rule ||--o{ mail_message
+mail_message ||--o| mail_decision
+mail_message ||--o{ mail_feedback
+mail_feedback ||--o| mail_example
+mail_config ||--o{ mail_decision
+job ||--o{ decision
+job ||--o{ run
+@enduml
