@@ -244,7 +244,11 @@ No single signal is trusted alone, so `MailWatcher` runs the classes in `src/age
 in five stages. Stages 1 to 4 run on the user's computer only, in memory.
 
 1. *Header rules* (`HeaderRules`). For each message after the last position read
-   (`ThunderbirdMailbox`), the headers are parsed: From, Reply-To, Subject, Date, Message-ID,
+   (`ThunderbirdMailbox`, verified in S5: it scans the folder file from a saved byte offset, keeps
+   only each message's header block, holds back a message that ends the file until the file has
+   been quiet for a few seconds, skips messages flagged deleted, and after Thunderbird compacts a
+   folder finds its place again by a one-way fingerprint of the last message read, or by date if
+   that message was deleted), the headers are parsed: From, Reply-To, Subject, Date, Message-ID,
    In-Reply-To, References, List-Id, List-Unsubscribe. The user's block list and the user's own
    sent mail are skipped first. A message is **job-related for certain** when it is on the allow
    list, its sender domain belongs to a company the user applied to or is in the sender register
@@ -447,8 +451,19 @@ runs missed while the PC was off happen at the next start.
       edited, tracked deletions ignored; PDF 9 to 11 s cold, 4 s warm; by eye the tailored PDF
       matches the original except for the edited words. Findings in the
       [reference](../reference/README.md#cv-in-word-format-s4).
-- [ ] S5 Read one Thunderbird mbox folder incrementally while Thunderbird runs: headers first,
+- [x] S5 Read one Thunderbird mbox folder incrementally while Thunderbird runs: headers first,
       bodies only for unsettled messages, in memory; confirm forgotten messages leave no trace.
+      Evidence 2026-12-01 (`spikes/s5/`, `logs/s5.log`, `logs/s5-real.log`). Invented mailboxes:
+      15 of 15 (incremental appends only, a half-written message held back until complete,
+      compaction with the anchor kept and with the anchor deleted, deleted flags skipped,
+      encoded and CRLF headers, mbox escaping; bodies parsed for exactly the 5 unsettled of 7
+      messages; nothing about forgotten messages in the stored results or cursor; 18 MB/s on a
+      100 MB invented folder). The user's real profile, read-only, counts only (agreed with the
+      user): 7 INBOX files, 41,667 messages, 2.36 GB in 43 s while Thunderbird ran; message
+      boundaries matched Thunderbird's own separator lines exactly in all 7; no duplicate
+      fingerprints, no missing Message-ID, no header defects, 1 undated message; a second poll
+      read nothing new in under 0.01 s. Findings in the
+      [reference](../reference/README.md#thunderbird-mail-files-s5).
 - [ ] S6 Tray icon on GNOME (AppIndicator backend), autostart minimised.
 - [ ] S7 Mail mining accuracy, tested together with the user before any mail code is built on
       it: an invented, labelled message set (recruiting systems, recruiters from personal
@@ -535,7 +550,9 @@ runs missed while the PC was off happen at the next start.
 ### Phase 6: mail
 
 - [ ] M1 `ThunderbirdMailbox`: profile discovery, account and folder choice in Settings,
-      incremental reading of mbox folders, headers first.
+      incremental reading of mbox folders, headers first (the S5 reader). The first read starts
+      near the end of a large folder (the "how far back" setting) instead of scanning it whole;
+      a long-running check that a real Thunderbird append and compaction are picked up.
 - [ ] M2 Header rules: sender register (recruiting systems, scheduling tools, assessment
       platforms), applied-company domains, thread matching, allow and block lists.
 - [ ] M3 `LocalTriage` (Laya), `MailLinker` (embeddings) and the fusion with the thresholds

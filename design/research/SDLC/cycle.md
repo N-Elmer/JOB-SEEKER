@@ -37,6 +37,8 @@ confined rather than removed, hence the run watchdog in contract 1). S3 passed (
 seven submit-guard layers' attacks proven to land and be stopped; network guard added as layer 7).
 Claude Code made the default engine. Git repository started (first commit 98c657d), MIT licence with the
 author's GitHub handle. S4 passed (CV edits that keep every character's formatting; PDF with
-LibreOffice; fit check added to T1). No app code yet. Next: S5 (Thunderbird mail reading), then
-S6 to S8; S7 (mail mining accuracy) is tested together with the
+LibreOffice; fit check added to T1). The repository is on GitHub (private), commits versioned, local AI
+instruction files out of git. S5 passed (incremental header-first mail reading, compaction-safe;
+a counts-only pass over the user's real INBOX files matched Thunderbird exactly). No app code
+yet. Next: S6 (tray and autostart), then S7 and S8; S7 (mail mining accuracy) is tested together with the
 user before any mail code is built on it.

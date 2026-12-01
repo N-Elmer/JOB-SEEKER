@@ -95,8 +95,9 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
   (contract 1): the Laya decision model and local embeddings. No single signal decides alone.
   Without a local model, the message is not read.
 - A message that is not job-related is forgotten: nothing about it (no text, no vector, not even
-  its sender or subject) is stored, logged, shown or sent. Only the read position is kept. Only
-  messages called job-related or possibly job-related are kept.
+  its sender or subject) is stored, logged, shown or sent. Only the read position is kept: a
+  byte offset per folder and a one-way fingerprint of the last message read (a hash, from which
+  nothing can be read back). Only messages called job-related or possibly job-related are kept.
 - The cloud gate is stricter than detection. Only a message that is job-related for certain and
   linked to an application, or confirmed by the user, can pass; a possibly job-related message
   never passes before the user confirms it. It then passes only under the user's setting: Never,

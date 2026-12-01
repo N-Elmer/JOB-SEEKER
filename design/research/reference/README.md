@@ -146,6 +146,30 @@ CV.
 - A longer edit can grow a line (a table cell did), so tailoring needs a fit check against the
   original's page count and layout.
 
+## Thunderbird mail files (S5)
+
+Measured 2026-12-01 on invented mailboxes and, read-only and counts only, on the user's real
+profile (Thunderbird 161 snap running, 8 accounts, all with offline download on, all in the mbox
+"berkeleystore" format).
+
+- Profile: `profiles.ini` in `~/snap/thunderbird/common/.thunderbird/` (snap) or `~/.thunderbird/`;
+  the `[Install...]` section's `Default` names the profile in use. IMAP folders are files under
+  `<profile>/ImapMail/<server>/` (`INBOX`, subfolders in `<name>.sbd/`); `.msf` files are
+  Thunderbird's index and are never touched.
+- A message starts at a line `From - <date>` that follows a blank line (or starts the file);
+  Thunderbird escapes body lines that begin with "From " as ">From ". The header block ends at the
+  first empty line. `email.parser.BytesHeaderParser` with `policy.default` decodes encoded and
+  CRLF headers.
+- `X-Mozilla-Status` bit 0x0008 marks a deleted message waiting for compaction; skip it.
+  Thunderbird changes status flags in place (same length), so offsets do not move until it
+  compacts; compaction rewrites the file without deleted messages.
+- Python's `mailbox` module parses whole messages; the app reads line by line from a byte offset
+  and keeps only header blocks.
+- Speed: 18 MB/s on an invented folder of many small messages, about 55 MB/s on real folders (2.36
+  GB, 41,667 messages in 43 s); a poll with nothing new takes under 0.01 s.
+- Fingerprint (Message-ID, Date and header length, hashed): no duplicates among 41,667 real
+  messages; every real message had a Message-ID.
+
 ## Laya, the local decision model
 
 From [its Ollama page](https://ollama.com/library/laya), [its Hugging Face card](https://huggingface.co/convaiinnovations/laya)

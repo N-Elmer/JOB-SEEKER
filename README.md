@@ -46,8 +46,9 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
 
 Design and Phase 0 (spikes): the risky parts are tested before the app is built. Done: Claude Code
 and Codex headless with only our tools (S1, S2), the browser and the submit guard (S3), editing a
-Word CV without losing its formatting (S4). Next: reading Thunderbird's mail files (S5), the tray
-(S6), mail accuracy (S7) and embeddings (S8). Nothing runs as an app yet.
+Word CV without losing its formatting (S4), reading Thunderbird's mail files incrementally and
+privately (S5). Next: the tray (S6), mail accuracy (S7) and embeddings (S8). Nothing runs as an
+app yet.
 
 ## Requirements
 
