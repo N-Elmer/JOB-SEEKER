@@ -27,7 +27,7 @@ make a small verifiable change, record the evidence, update the plan.
 ## Checkpoint
 
 2026-11-30: design written (objective, plan, contracts, reference, UI flow, UML including the class
-diagram); CLAUDE.md; repository skeleton in place (F0), object-oriented layout with `src/model/`
+diagram); repository skeleton in place (F0), object-oriented layout with `src/model/`
 and `src/agent/tools/mail/`. Mail pipeline: header rules, Laya and local embeddings, cloud gate; 2026-12-01: feedback loop
 (Like and Dislike, missed mail, incidents, replay before every change) and Mail lab added.
 2026-12-01: S1 passed (Claude Code headless, isolated, our MCP tools only, schema output, live

@@ -67,7 +67,7 @@ with their tasks.
 app.py                         entry point: parses arguments, `JobSeeker(...).run()`; `--minimized`
                                for autostart
 .env.sample                    non-secret settings with placeholder values (F1)
-requirements.txt  README.md  LICENSE.txt (MIT)  .gitignore  CLAUDE.md
+requirements.txt  README.md  LICENSE.txt (MIT)  NOTICE.md  .gitignore
 src/
   job_seeker.py                JobSeeker: the composition root; builds every service once, registers
                                the controllers and the API, starts the scheduler and the tray

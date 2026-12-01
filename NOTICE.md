@@ -1,0 +1,33 @@
+# Notices
+
+Job Seeker is a personal project by Elmer (N-Elmer, https://github.com/N-Elmer), released under the MIT
+License (see LICENSE.txt). You may use, copy, modify, redistribute and sell it; every copy or
+substantial part must keep the copyright notice crediting Elmer (N-Elmer) and the license text.
+
+## What is in this repository
+
+Everything here was written for this project: the code, the design documents and the test data.
+The repository holds no personal data: every user enters their own CV, profile and accounts in the
+app, and they stay in `data/` on their computer, never in the repository. Test CVs, companies and
+mail are invented.
+
+## Third-party software used at run time (not included in this repository)
+
+| Component | Use | License |
+|---|---|---|
+| Flask | the web app | BSD-3-Clause |
+| MCP Python SDK | the tools agent sessions can use | MIT |
+| browser-use | driving the agent's Chrome | MIT |
+| python-docx, lxml | reading and editing the CV in Word format | MIT, BSD-3-Clause |
+| Claude Code | AI engine (default), installed and signed in by the user | Anthropic's terms |
+| Codex CLI | AI engine (optional), installed and signed in by the user | Apache-2.0 |
+| Google Chrome | the agent's browser | Google's terms |
+| LibreOffice | CV and cover letter PDFs | MPL-2.0 |
+| Thunderbird | the mail the app reads (read-only) | MPL-2.0 |
+| Ollama | the local decision model and embeddings (optional) | MIT |
+| Laya (Convai Innovations) | the local mail decision model (optional) | Apache-2.0 |
+
+Claude Code, Codex, Google Chrome, LibreOffice, Thunderbird, Ollama, Telegram and the job sources
+are named only as tools and services the app works with. This project is not affiliated with or
+endorsed by Anthropic, OpenAI, Google, The Document Foundation, Mozilla, Ollama, Convai
+Innovations, Telegram or any job site or applicant tracking system.

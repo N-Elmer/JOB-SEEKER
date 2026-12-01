@@ -11,3 +11,7 @@ logs/
 
 # Phase 0 spikes are throwaway experiments.
 spikes/
+
+# Local instructions for AI coding assistants: never committed or pushed.
+CLAUDE.md
+.github/copilot-instructions.md

@@ -151,11 +151,14 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
 
 ## 9. Open source and personal data
 
-- MIT licence ([LICENSE.txt](../../../LICENSE.txt)), copyright N-Elmer
-  (https://github.com/N-Elmer). Reuse must keep that notice, as the licence requires. Anything
-  bundled keeps its own licence notice.
-- The author's public GitHub handle in the licence and the README is the one deliberate exception
-  to the rule below (decided 2026-12-01).
+- MIT licence ([LICENSE.txt](../../../LICENSE.txt)), copyright Elmer (N-Elmer,
+  https://github.com/N-Elmer). Reuse must keep that notice, as the licence requires. Third-party
+  software and its licences are listed in [NOTICE.md](../../../NOTICE.md).
+- The author's credit (Elmer, N-Elmer, https://github.com/N-Elmer) in the licence, the notices and
+  the README is the one deliberate exception to the rule below (decided 2026-12-01).
+- Local instruction files for AI coding assistants (`CLAUDE.md`, `.github/copilot-instructions.md`)
+  are git-ignored: never committed or pushed. Commits and pull requests carry no AI attribution
+  lines.
 - The repository holds no personal data: no names, addresses, phone numbers, accounts, CVs,
   companies applied to, chat ids, profile ids or paths containing a user name. Everything personal
   is entered in the app and kept in `data/` (git-ignored) or the system keyring.

@@ -1,55 +1,94 @@
-# Job Seeker
+# JOB 💼🔎 SEEKER
+
+A personal project by Elmer ([N-Elmer](https://github.com/N-Elmer)), MIT License. Source: https://github.com/N-Elmer/JOB-SEEKER
 
 A local AI job-search agent for Linux. It searches for jobs on its own, on a schedule, in the
-places you choose; tailors your own CV (in your CV's own style) to each good match; shows you the
-job, the reasons it matches, what you lack, and every change it made; and, only after you approve,
-fills in the application form for you to review and submit yourself. It never submits an
-application. After you apply, it prepares mock interviews (easy, medium and hard, with model
-answers) and keeps your application tracker up to date from employer replies in your mail.
+places you choose; tailors your own CV, in your CV's own style, to each good match; shows you the
+job, why it matches, what you lack and every change it made; and, only after you approve, fills in
+the application form for you to review and submit yourself. It never submits an application. After
+you apply, it prepares mock interviews with model answers and keeps your application tracker up to
+date from employer replies in your mail. The AI is the command line assistant you have installed
+and signed in to (Claude Code by default, or Codex), run headless: no AI API keys.
 
-The AI is the Claude Code or Codex command line assistant you have installed and signed in to,
-run headless: Claude Code by default, Codex if you switch to it in Settings. No AI API keys.
-Everything stays on your computer except what the AI CLI, the job
-sites and the notification channels you turn on need.
+| Part | What it uses | Where it runs |
+|---|---|---|
+| **The agents** (search, matching, CV tailoring, form filling, interview prep) | Claude Code (default) or Codex, headless, with only the tools each role needs | your computer; the CLI talks to its vendor |
+| **The browser** | Google Chrome with its own profile, driven through browser-use | your computer, visible |
+| **Mail** | Thunderbird's local files, header rules, the Laya decision model and local embeddings (Ollama, CPU or GPU) | your computer only; the cloud AI sees a job reply only if you allow it |
+| **Your CV** | your Word file, edited in place; LibreOffice for the PDF | your computer |
+| **Notifications** | desktop, Telegram (two-way), email | your computer and the channels you turn on |
 
-Written in Python (Flask) and vanilla JavaScript, object-oriented throughout.
+Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Tested on Ubuntu
+24.04 (GNOME, X11). The plan, with what is done and what is open, is in
+[design/research/plan/plan.md](design/research/plan/plan.md).
 
-**Status:** design. Nothing runs yet. Start with [the objective](design/objective.txt),
-[the plan](design/research/plan/plan.md) and [the contracts](design/research/plan/contracts.md).
+## What it does
 
-## Principles
+- **Searches by itself, on a schedule,** in public job APIs, ATS job board feeds (Greenhouse, Lever,
+  Ashby, Workable, SmartRecruiters) and the career sites of companies you choose. Only sources whose
+  terms permit automated access: no LinkedIn, Indeed or Glassdoor.
+- **Scores each match** with its reasons and your gaps, and flags ghost and scam postings.
+- **Tailors your CV honestly.** It reorders, rephrases and emphasises your own experience, never
+  invents, and keeps your Word file's formatting; you see every change as a diff and the PDF.
+- **Fills the form, never submits it.** After your approval it fills the application in a visible
+  Chrome window and hands it to you. Seven guard layers, in code, stop it from sending a form.
+- **Keeps a record of every application:** the posting, its address, the CV and cover letter used
+  and the answers given.
+- **Prepares you for interviews:** easy, medium and hard questions with model answers from your own
+  experience, and a practice mode that scores your answers.
+- **Reads your mail privately.** Employer replies are found on your computer by header rules, a
+  local decision model and local embeddings; nothing about other mail is kept or sent. It learns
+  from your Like and Dislike feedback, and a Mail lab lets you inspect and tune it.
+- **Keeps you informed** on the desktop, in Telegram (where you can also approve, reject and answer)
+  and by email. It starts with your computer and runs in the system tray.
 
-- **You submit, never the agent.** Enforced in code, not in prompts.
-- **Honest CVs.** Reorder, rephrase, emphasise; never invent. Gaps are shown, not hidden.
-- **Only sources that permit automation:** public job APIs, ATS job board feeds, company career
-  sites. No LinkedIn, Indeed or Glassdoor.
-- **Your mail stays yours.** Employer replies are picked out on your computer, by header rules,
-  the Laya decision model and local embeddings (optional, through Ollama, CPU or GPU); the cloud AI
-  sees a job-related reply, stripped to what it needs, only if you allow it. It learns from your
-  Like and Dislike feedback, and a Mail lab lets you inspect and tune it.
-- **Your data is not in this repository.** Everything personal is entered in the app and kept in
-  `data/` (git-ignored) or your system keyring.
+## Status
 
-## Layout
+Design and Phase 0 (spikes): the risky parts are tested before the app is built. Done: Claude Code
+and Codex headless with only our tools (S1, S2), the browser and the submit guard (S3), editing a
+Word CV without losing its formatting (S4). Next: reading Thunderbird's mail files (S5), the tray
+(S6), mail accuracy (S7) and embeddings (S8). Nothing runs as an app yet.
+
+## Requirements
+
+Linux with a system tray (GNOME needs the AppIndicator extension), Python 3.12, Google Chrome,
+LibreOffice, and Claude Code or Codex installed and signed in. Optional: Thunderbird (mail), Ollama
+(the local mail model and embeddings). Tested versions are in
+[design/research/reference/README.md](design/research/reference/README.md).
+
+## Run from this checkout (development)
+
+```
+python3 -m venv venv
+. venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Your own data (CV, profile, applications, the agent's Chrome profile, logs) goes in `data/`, which
+is never committed.
+
+## How the code is organised
+
+Flask MVC, object-oriented: domain classes own their rules, repositories own the database, one
+composition root builds everything.
 
 | Folder | Role |
 |---|---|
 | `app.py` | entry point: starts `JobSeeker` (web app, scheduler and tray icon) |
 | `src/job_seeker.py` | the composition root: builds every service once and wires them together |
 | `src/model/` | domain classes and their rules (jobs, applications, CV, mail verdicts) |
+| `src/database/` | SQLite schema and one repository class per aggregate |
 | `src/API/` | JSON API and live streams |
 | `src/controller/` | one controller per page |
-| `src/database/` | SQLite schema and one repository class per aggregate |
 | `src/service/` | tray, scheduler, notifications (desktop, Telegram, email), mail watcher |
 | `src/agent/LLM/` | the AI engines: Claude Code and Codex (headless), and the local Ollama client |
 | `src/agent/harness/` | running agent sessions: roles, prompts, output schemas, permissions, logs |
 | `src/agent/tools/` | what the agents can use: MCP server, browser, job sources, CV, vector store, mail pipeline |
 | `templates/`, `static/` | the pages: plain HTML, CSS and vanilla JavaScript |
-| `tests/` | tests, with invented fixtures only |
-| `design/` | objective, plan, contracts, process, UI flow, UML |
+| `tests/` | tests, with invented data only |
+| `design/` | the objective, the plan, the binding contracts, the process, UI flow and UML |
 
 ## License
 
-MIT, copyright N-Elmer ([github.com/N-Elmer](https://github.com/N-Elmer)); see
-[LICENSE.txt](LICENSE.txt). Anyone may use, modify and redistribute it, keeping that copyright
-notice, as the licence requires.
+MIT License, copyright Elmer (N-Elmer, https://github.com/N-Elmer): free to use, copy, modify, redistribute and sell, as long as the
+copyright notice crediting Elmer (N-Elmer) and the license text stay with every copy. See LICENSE.txt and NOTICE.md.
