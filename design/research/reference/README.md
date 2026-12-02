@@ -216,6 +216,32 @@ Measured 2026-12-02 on Ubuntu 24.04, GNOME 46 on X11, with the AppIndicator exte
 - Screen checks: Pillow's `ImageGrab` works on X11 (no screenshot tool is installed); comparing
   the top bar with and without the item finds the icon.
 
+## Mail mining on Ollama (S7)
+
+Measured 2026-12-02 with Ollama 0.40.15 (system service), `laya:latest` (digest 1f196b378202, the
+English 421m bf16 variant) and `nomic-embed-text` (S8 picks the final embedding model).
+
+- `POST /v1/systemone` with `{"model": "laya", "state": "<text>", "questions": {name: {"type":
+  "noul"|"choice"|"score", "instructions": "...", "criteria": ...}}}` answers in the questions'
+  order: noul `{"noul": p}`, choice `{"choice", "probabilities", "confidence"}`, score `{"score",
+  "legend", "probabilities", "confidence"}`, plus `usage`. Up to 64 questions, 64 KiB, 512 tokens
+  per question for instructions, options and state together (state cut to about 1,200 characters).
+  `options` (for example `num_gpu`) is ignored by this endpoint.
+- Signals that worked (unsettled messages of the invented set): Laya's choice probabilities summed
+  over the job kinds (job 0.57 to 1.00, median 0.98), a "mass mailing" question, a "personal
+  recruiting" question, the embedding contrast (nearest of a few job examples minus nearest of a
+  few non-job examples: job -0.04 to +0.22, non-job -0.31 to +0.10), a company-name match, and
+  the List-Unsubscribe header. Laya's single "is this about you as a candidate" answer separated
+  poorly (job 0.17 to 0.66, non-job 0.05 to 0.48). Raw similarity to the user's applications
+  separated poorly too.
+- Speed with four questions per message: ~50 ms on the RTX 4080 (CUDA), ~6.7 s on the CPU alone
+  (i9-13900HK, bf16). Embeddings: ~10 ms per text on the GPU, ~230 ms on the CPU. The service
+  unloads a model after a few seconds idle (first call 7 to 23 s); send `keep_alive` for a check.
+- A CPU-only test server needs more than `CUDA_VISIBLE_DEVICES=-1`: Ollama also finds NVIDIA and
+  Intel cards through Vulkan. `GGML_VK_VISIBLE_DEVICES=-1 OLLAMA_LLM_LIBRARY=cpu` and a check of
+  the "inference compute" line in its log (`library=cpu`) make sure.
+- A model pull that is interrupted resumes from its partial blob on the next `ollama pull`.
+
 ## Laya, the local decision model
 
 From [its Ollama page](https://ollama.com/library/laya), [its Hugging Face card](https://huggingface.co/convaiinnovations/laya)

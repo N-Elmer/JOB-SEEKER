@@ -252,9 +252,11 @@ in five stages. Stages 1 to 4 run on the user's computer only, in memory.
    that message was deleted), the headers are parsed: From, Reply-To, Subject, Date, Message-ID,
    In-Reply-To, References, List-Id, List-Unsubscribe. The user's block list and the user's own
    sent mail are skipped first. A message is **job-related for certain** when it is on the allow
-   list, its sender domain belongs to a company the user applied to or is in the sender register
-   (recruiting systems, scheduling tools, assessment platforms), or it replies to a thread already
-   matched. Every other message is **unsettled**.
+   list, its sender domain belongs to a company the user applied to, or it replies to a thread
+   already matched. A sender in the register (recruiting systems, scheduling tools, assessment
+   platforms) is strong evidence but not proof (S7: those services also send marketing, payslips
+   and dentist bookings): it is certain only if Laya agrees, else possibly job-related. Every
+   other message is **unsettled**.
 2. *Laya decision* (`LocalTriage`, through `OllamaClient`). Laya is a small decision model (421M
    parameters, Apache 2.0, about 850 MB) that answers typed questions with probabilities and a
    confidence, and does not generate text. The unsettled message's subject, sender and cleaned
@@ -267,12 +269,19 @@ in five stages. Stages 1 to 4 run on the user's computer only, in memory.
    and compared with (a) the user's applications (company, role, job description) and (b) the
    job-related messages the user already confirmed. The best application link and both
    similarities become two more independent signals.
-4. *Fusion* (deterministic code, thresholds from S7). Tuned for **recall**: a message is
-   job-related if any signal says so above its low threshold; **job-related for certain** only
-   when the rules said so, or Laya is confident and the message links to an application, or the
-   user confirmed it; otherwise **possibly job-related**, listed for the user to confirm (a
-   mistake costs a click, not a missed interview). When every signal is low, the message is
-   forgotten: nothing about it (no text, no vector, no sender, no subject) is stored, logged or
+4. *Fusion* (designed and measured in S7). Tuned for **recall**. The signals (Laya's four
+   answers: about the recipient as a candidate, the kind with all its probabilities, personal
+   recruiting, mass mailing; the embedding contrast between the nearest job example and the
+   nearest non-job example; similarity to the user's applications; a company-name match; the
+   List-Unsubscribe header) go into a small logistic combiner trained on labelled examples on the
+   user's computer (the invented starter set, then the user's own feedback, M7). Its score keeps a
+   message when it reaches a keep bar set below the lowest labelled job message; a fixed **safety
+   net** keeps it whatever the combiner says when Laya's job-kind probability is at least 0.9 and
+   it is either not a mass mailing or close to the job examples (S7: this alone recovered agency
+   outreach the combiner had never seen, and kept no non-job mail). **Job-related for certain**
+   when the rules said so, or the score is at least 0.9 and Laya's kind is a job kind, or the user
+   confirmed it; otherwise **possibly job-related**, listed for the user to confirm (a mistake
+   costs a click, not a missed interview). When every signal is low, the message is forgotten: nothing about it (no text, no vector, no sender, no subject) is stored, logged or
    sent; only the read position is kept. Classification of kept messages uses Laya's kind plus
    local rules (an attached calendar invite means interview); dates and deadlines come from
    deterministic code (calendar files, date parsing), as Laya's own guidance advises. The
@@ -288,9 +297,13 @@ in five stages. Stages 1 to 4 run on the user's computer only, in memory.
    invite says, and checks the local result. It receives that one minimised message and the
    linked application's summary, nothing else from the mailbox.
 
-*Local device.* Ollama uses a supported GPU when it finds one and the CPU otherwise; Laya is small
-enough to run quickly on a CPU. Settings shows which device Ollama is using and offers "Local AI
-device: Automatic (GPU when available) / CPU only".
+*Local device.* Ollama uses a supported GPU when it finds one (CUDA, or Vulkan for NVIDIA, AMD and
+Intel cards) and the CPU otherwise. Measured in S7 with four questions per message: about 50 ms
+per message on the GPU, about 6.7 s on the CPU (Laya ships only in bf16), so a CPU-only check of 50
+new messages takes minutes in the background. Settings shows which device Ollama is using and
+offers "Local AI device: Automatic (GPU when available) / CPU only"; on a CPU the number of Laya
+questions per message is a tuning knob. The app keeps the models loaded for the length of a check
+(`keep_alive`), since the service unloads them after a few seconds idle.
 
 *Measured, not assumed* (spikes S5, S7, S8): an invented, labelled message set covering every
 case above, and optionally the user's own mailbox, evaluated on the user's computer with nothing
@@ -327,9 +340,9 @@ and every judgement makes it better, on the user's computer only:
      number row for calibration.
   2. *Lists.* A sender marked job-related joins the allow list; a sender marked "not about a job"
      three times is proposed for the block list.
-  3. *Thresholds.* From the labelled history, new thresholds for each signal are computed: the
-     strictest gate and the loosest detection that keep zero misses and zero wrong passes on
-     every labelled example.
+  3. *The combiner.* From the labelled history the logistic combiner is retrained and its keep
+     bar recomputed, keeping zero misses and zero wrong passes on every labelled example (the
+     safety net and the 0.9 certain bar stay fixed unless the user changes them).
   4. *Laya's questions.* The question wording and option descriptions sent to Laya are editable
      data, versioned like the thresholds.
   5. *Laya itself*, specialised on the labelled examples (N2), only when the measurements call
@@ -516,7 +529,7 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       the autostart entry passed `desktop-file-validate` and, launched with `gio launch` as a login
       session does, brought the icon up. Findings in the
       [reference](../reference/README.md#tray-and-autostart-s6).
-- [ ] S7 Mail mining accuracy, tested together with the user before any mail code is built on
+- [~] S7 Mail mining accuracy, tested together with the user before any mail code is built on
       it: an invented, labelled message set (recruiting systems, recruiters from personal
       addresses and agencies, scheduling and assessment tools, vague subjects, newsletters, job
       alerts, personal mail, non-English mail). Measure header rules alone, then with Laya
@@ -525,6 +538,21 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       both targeted at zero. Optional second run on the user's own mailbox, on their computer,
       results kept out of the repository. Pick the thresholds and the Laya variant. Keep the test
       bench: it becomes `MailEvaluator` (M7).
+      Steps 1 and 2 done 2026-12-02 (`spikes/s7/`, `logs/s7.log`; Laya `latest` = the English
+      421m bf16 variant, embeddings with nomic-embed-text as a stand-in for S8). Invented set: 281
+      messages, 136 job, 124 that may pass, 8 invented applications, 22 categories including
+      hard negatives. Header rules alone: 42 of 136 job messages missed (all personal-address
+      recruiters, agencies, vague subjects), 9 non-job kept (the register's own marketing,
+      payslips, a dentist's Calendly). Laya's single job question separates poorly (job 0.17 to
+      0.66, non-job 0.05 to 0.48), as its published 73% on email triage suggests; German and
+      Spanish job mail scored lower. Final design (fusion above): on a held-out half, 0 of 46 job
+      messages missed, 0 wrong cloud passes, 0 of 67 non-job kept, 21 to confirm; with each of the
+      22 categories held out in turn (mail the combiner has never seen), 0 of 93 missed, 0 wrong
+      cloud passes, 1 of 145 non-job kept (a job alert, as possibly), 42 to confirm. The cloud
+      gate never passed a wrong message in any configuration. Speed: Laya ~50 ms per message on
+      the GPU, ~6.7 s on the CPU; embeddings ~10 ms on the GPU, ~230 ms on the CPU. Caveat: the
+      set is invented and templated, and the safety-net thresholds were chosen while looking at
+      it. Step 3, with the user: label a sample of their own mail on their computer and re-run.
 - [ ] S8 Embeddings: candidate local embedding models on an invented CV, jobs and form questions;
       check the answer lookup finds paraphrased questions and the prefilter ranks sensibly.
 
@@ -612,8 +640,8 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       a long-running check that a real Thunderbird append and compaction are picked up.
 - [ ] M2 Header rules: sender register (recruiting systems, scheduling tools, assessment
       platforms), applied-company domains, thread matching, allow and block lists.
-- [ ] M3 `LocalTriage` (Laya), `MailLinker` (embeddings) and the fusion with the thresholds
-      chosen in S7; local classification and dates; "possibly job-related" confirmation; Mail
+- [ ] M3 `LocalTriage` (Laya, four questions), `MailLinker` (embeddings), the logistic combiner
+      with its keep bar, the fixed safety net and the 0.9 certain bar (S7); local classification and dates; "possibly job-related" confirmation; Mail
       log page. Before building: test the whole concept with the user (missed messages and
       wrongly passed messages, contract 5).
 - [ ] M4 `CloudGate` and `Redactor`; the "Job-related emails and the cloud AI" setting (Never /
