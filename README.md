@@ -14,7 +14,7 @@ and signed in to (Claude Code by default, or Codex), run headless: no AI API key
 |---|---|---|
 | **The agents** (search, matching, CV tailoring, form filling, interview prep) | Claude Code (default) or Codex, headless, with only the tools each role needs | your computer; the CLI talks to its vendor |
 | **The browser** | Google Chrome with its own profile, driven through browser-use | your computer, visible |
-| **Mail** | Thunderbird's local files, header rules, the Laya decision model and local embeddings (Ollama, CPU or GPU) | your computer only; the cloud AI sees a job reply only if you allow it |
+| **Mail** | Thunderbird's local files, header rules, the Laya decision model, local embeddings and a local judge model (Ollama, CPU or GPU) | your computer only; the cloud AI sees a job reply only if you allow it |
 | **Your CV** | your Word file, edited in place; LibreOffice for the PDF | your computer |
 | **Notifications** | desktop, Telegram (two-way), email | your computer and the channels you turn on |
 
@@ -58,8 +58,9 @@ Linux with a system tray (GNOME needs the AppIndicator extension) and the system
 bindings (`python3-gi`, installed with GNOME), Python 3.12, Google Chrome,
 LibreOffice, and Claude Code or Codex installed and signed in. Optional: Thunderbird (mail; it does
 not need to be open: when it is closed, the app runs it in the background for a minute to check
-mail, and Open Thunderbird in the tray opens yours), Ollama with `ollama pull laya` and an
-embedding model (the local mail model; fast with a GPU, minutes per check on a CPU only). Tested
+mail, and Open Thunderbird in the tray opens yours), Ollama with `ollama pull laya`,
+`ollama pull gemma4:e4b` (the local mail judge, about 7 GB) and an embedding model (the local mail
+models; fast with a GPU, minutes per check on a CPU only). Tested
 versions are in
 [design/research/reference/README.md](design/research/reference/README.md).
 

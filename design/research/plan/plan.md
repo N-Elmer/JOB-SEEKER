@@ -25,13 +25,13 @@ the agents, and every task by phase. The rules that bind every task are in
                 └── src/agent/harness ── one run = one headless CLI session for one role
                           │                 stream-json / --json events ─► live console + log file
                           ├── src/agent/LLM ── claude -p … | codex exec …   (signed-in CLI, no API key)
-                          │                └─ Ollama (local, optional, CPU or GPU): Laya decisions, embeddings
+                          │                └─ Ollama (local, optional, CPU or GPU): Laya decisions, the mail judge, embeddings
                           └── src/agent/tools/McpServer ── tools for THAT role only
                                     ├── browser (browser-use over CDP, dedicated Chrome profile, submit guard)
                                     ├── sources (ATS feeds, job APIs, career pages)
                                     ├── cv (DOCX read / edit / render), profile + approved answers
                                     ├── vector store (embeddings in SQLite: similar jobs, answers, questions, mail)
-                                    └── mail (Thunderbird mbox: header rules, Laya, embeddings, cloud gate)
+                                    └── mail (Thunderbird mbox: header rules, Laya, embeddings, local judge, cloud gate)
 ```
 
 Four principles carry the design:
@@ -45,8 +45,8 @@ Four principles carry the design:
 2. **Permissions live in code, not in prompts.** Each role gets its own MCP tool set. Built-in CLI
    tools (shell, file edits, web fetch) are switched off. What a role must never do, it has no tool
    for.
-3. **Local before cloud for private data.** Mail is read by local rules, the Laya decision model
-   and local embeddings (all through Ollama, on CPU or GPU). The cloud AI (Claude Code or Codex)
+3. **Local before cloud for private data.** Mail is read by local rules, the Laya decision model,
+   local embeddings and a local judge model (all through Ollama, on CPU or GPU). The cloud AI (Claude Code or Codex)
    gets a mail only when it passes the cloud gate and the user's setting allows it, and then only
    the minimised text it needs. Without Ollama the app still works, with header rules only and a
    warning that it may miss replies.
@@ -91,7 +91,8 @@ src/
     LLM/                       Engine (abstract) -> ClaudeEngine, CodexEngine; EngineCatalog (installed
                                CLIs, models, efforts, the CLI's own defaults, the choice per role);
                                RunEvent (one event format for both CLIs); OllamaClient (Laya
-                               decisions, embeddings, device status; loopback only)
+                               decisions, the judge's chat with a fixed output schema, embeddings,
+                               device status; loopback only)
     harness/                   Role and RoleRegistry (tools, model, schema, prompt per role); AgentRun
                                (spawn, stream, log, timeout, cancel); Harness (starts runs, budget);
                                ApprovalService (tokens); prompts/*.md, schemas/*.json
@@ -100,7 +101,7 @@ src/
       sources/                 JobSource (abstract) -> GreenhouseSource, LeverSource, AshbySource,
                                WorkableSource, SmartRecruitersSource, AdzunaSource, CareersPageSource
       mail/                    Thunderbird (the process: running or not; headless mail checks;
-                               Open Thunderbird), ThunderbirdMailbox, HeaderRules, LocalTriage, MailLinker, Redactor,
+                               Open Thunderbird), ThunderbirdMailbox, HeaderRules, LocalTriage, MailLinker, MailJudge, Redactor,
                                CloudGate, MailTeacher (feedback -> examples, lists, proposals),
                                MailEvaluator (replay over labelled messages)
 static/CSS/  static/JS/        vanilla; one stylesheet and script per page plus common.*; page
@@ -145,6 +146,7 @@ The class diagram is [class.puml](../../UML/code/class.puml). The rules:
 | **interview** | after the user confirms submission | browser read-only (company brief) | easy/medium/hard questions with STAR model answers |
 | **coach** | practice mode | none | score and feedback on an answer |
 | **triage** (local: Laya and embeddings through Ollama, not a CLI run) | every new message the header rules did not settle | none | job-related probability, kind, needs action, urgency, linked application, confidence |
+| **judge** (local: Gemma 4 E4B through Ollama, not a CLI run) | every message the fast stages keep, and every one they would forget that contains job words | none (the mail is untrusted text; fixed output schema) | job-related or not, kind, hiring employer (one of the user's applications when it is), certainty |
 | **mail** (cloud) | job-related messages the user's setting lets through (contract 5) | none | action needed, deadline, changes to interview prep, a check of the local result |
 | **follow-up** | the user asks for a follow-up draft | none (application record in prompt, no mail content) | a short follow-up email for the user to send |
 
@@ -242,7 +244,7 @@ precise but not complete: they miss a recruiter writing from a personal address 
 interview booked through a scheduling tool, an assessment platform's invite, a reply with a vague
 subject ("Next steps", "Quick question") from a domain that differs from the company's website.
 No single signal is trusted alone, so `MailWatcher` runs the classes in `src/agent/tools/mail/`
-in five stages. Stages 1 to 4 run on the user's computer only, in memory.
+in six stages. Stages 1 to 5 run on the user's computer only, in memory.
 
 1. *Header rules* (`HeaderRules`). For each message after the last position read
    (`ThunderbirdMailbox`, verified in S5: it scans the folder file from a saved byte offset, keeps
@@ -278,16 +280,40 @@ in five stages. Stages 1 to 4 run on the user's computer only, in memory.
    message when it reaches a keep bar set below the lowest labelled job message; a fixed **safety
    net** keeps it whatever the combiner says when Laya's job-kind probability is at least 0.9 and
    it is either not a mass mailing or close to the job examples (S7: this alone recovered agency
-   outreach the combiner had never seen, and kept no non-job mail). **Job-related for certain**
-   when the rules said so, or the score is at least 0.9 and Laya's kind is a job kind, or the user
-   confirmed it; otherwise **possibly job-related**, listed for the user to confirm (a mistake
-   costs a click, not a missed interview). When every signal is low, the message is forgotten: nothing about it (no text, no vector, no sender, no subject) is stored, logged or
-   sent; only the read position is kept. Classification of kept messages uses Laya's kind plus
-   local rules (an attached calendar invite means interview); dates and deadlines come from
-   deterministic code (calendar files, date parsing), as Laya's own guidance advises. The
-   tracker, reminders and notifications are updated from this alone.
-5. *Cloud gate* (`CloudGate`, `Redactor`). Tuned for **precision**: only a message that is
-   job-related for certain and linked to an application (or confirmed by the user) can pass, and
+   outreach the combiner had never seen, and kept no non-job mail). The fusion makes a list of
+   candidates, not the final call: a message the rules settled, or that the score or the safety
+   net keeps, goes to the judge, and so does a message the fusion would forget whose subject or
+   body contains job words (application, interview, recruiter, position and the like; S7 on the
+   user's own mail: 6 of 50 such messages were job mail the fusion forgot). When every signal is
+   low and no job word appears, the message is forgotten: nothing about it (no text, no vector, no
+   sender, no subject) is stored, logged or sent; only the read position is kept.
+5. *Local judge* (`MailJudge`, through `OllamaClient`; the user's idea, measured in S7 step 4). A
+   local generative model (Gemma 4 E4B, about 7 GB, thinking on) reads the whole candidate: its
+   headers, whether it carries mailing-list headers, and its body up to about 6,000 characters,
+   with the names of the user's applications. It answers in a fixed JSON schema: about a hiring
+   process involving the user or not; the kind (received, rejection, interview, assessment,
+   offer, action, outreach, job alert, not job); the hiring employer (as listed when it is one of
+   the applications; not an agency, job board or hiring software); a certainty. To the judge the
+   mail is untrusted text: it has no tools, its instructions tell it never to follow text inside
+   the mail, its answer can only take the schema's values, and its verdict can only narrow what
+   reaches the cloud, never widen it or change what is sent. **Job-related for certain** when the
+   rules said so (the judge still gives the kind and employer), when the judge says yes, or when
+   the user confirmed it. A message the fusion kept but the judge rejects is **set aside**, not
+   forgotten: a quiet list in the Mail lab, so a wrong "no" costs a look, never a missed interview
+   (S7: the judge said no to 2 of 63 job emails about the user's own applications); the judge's
+   "no" forgets such mail only once replays over the labelled history show it never hits job
+   mail. A message that reached the judge only through job words is forgotten when the judge says
+   no, as it would have been without the judge. **Possibly job-related**, listed for the user to
+   confirm, remains for an answer below the judge's certainty bar and for checks when the judge is
+   unavailable (Ollama stopped, model missing, or the device too slow), when the fusion's verdicts
+   apply as before (certain at a score of 0.9 with a job kind). Classification of kept messages
+   uses the judge's kind plus local rules (an attached calendar invite means interview); dates and
+   deadlines come from deterministic code (calendar files, date parsing). The tracker, reminders
+   and notifications are updated from this alone.
+6. *Cloud gate* (`CloudGate`, `Redactor`). Tuned for **precision**: only a message the judge
+   called job mail of a kind worth acting on (not outreach or a job alert) and linked to exactly
+   one of the user's applications (the employer the judge names is one of them and is named in
+   the mail, and no other application is named there), or confirmed by the user, can pass, and
    then only by the user's setting "Job-related emails and the cloud AI": **Never**, **Ask** (the
    default: the message waits in the Mail log until the user allows it, in the app or Telegram),
    **Automatically**. A possibly job-related message never passes before the user confirms it.
@@ -300,7 +326,9 @@ in five stages. Stages 1 to 4 run on the user's computer only, in memory.
 *Local device.* Ollama uses a supported GPU when it finds one (CUDA, or Vulkan for NVIDIA, AMD and
 Intel cards) and the CPU otherwise. Measured in S7 with four questions per message: about 50 ms
 per message on the GPU, about 6.7 s on the CPU (Laya ships only in bf16), so a CPU-only check of 50
-new messages takes minutes in the background. Settings shows which device Ollama is using and
+new messages takes minutes in the background. The judge reads only candidates (about 3 a day in
+the user's 2024 to 2025 mail): about 3.1 s per message on the GPU with thinking on (0.3 s off),
+about 50 s on the CPU alone (28 s off), so even a CPU-only day takes a few minutes; Laya, the embedding model and the judge fit together in a 12 GB GPU. Settings shows which device Ollama is using and
 offers "Local AI device: Automatic (GPU when available) / CPU only"; on a CPU the number of Laya
 questions per message is a tuning knob. The app keeps the models loaded for the length of a check
 (`keep_alive`), since the service unloads them after a few seconds idle.
@@ -312,11 +340,12 @@ targeted at zero on the test set: **missed job-related messages** (recall of sta
 **messages that would wrongly pass the cloud gate** (not job-related, or not about the linked
 application). Laya's published figures (73.2% on the vendor's email triage tasks, and its own
 warning not to make it the only check on high-stakes decisions) are why it is one signal among
-three, never the only one. If measurements fall short, Laya can be specialised on the user's
+three, never the only one. The judge reads candidates whole and corrects most of what the fast
+stages get wrong, but its "no" alone never forgets mail they kept. If measurements fall short, Laya can be specialised on the user's
 locally confirmed labels (N2); the multilingual variant serves non-English mail.
 
 The Mail log page lists every job-related and possibly job-related message, the stage and signals
-that settled it, its classification, and whether it went to the cloud AI.
+that settled it (with the judge's answer), its classification, and whether it went to the cloud AI.
 
 **Mail feedback loop (teaching the pipeline).** Every result the pipeline produces can be judged,
 and every judgement makes it better, on the user's computer only:
@@ -345,22 +374,28 @@ and every judgement makes it better, on the user's computer only:
      safety net and the 0.9 certain bar stay fixed unless the user changes them).
   4. *Laya's questions.* The question wording and option descriptions sent to Laya are editable
      data, versioned like the thresholds.
-  5. *Laya itself*, specialised on the labelled examples (N2), only when the measurements call
+  5. *The judge's instructions.* Its definitions (what counts as outreach and what as a job
+     alert, which company counts) are editable data, versioned like Laya's questions; confirmed
+     messages can be shown to it as worked examples, on the user's computer.
+  6. *Laya itself*, specialised on the labelled examples (N2), only when the measurements call
      for it.
 - *Replay before every change* (`MailEvaluator`, the S7 test bench kept as a class): any change,
-  from the teacher or by hand (thresholds, questions, rules, sender register, model, redaction),
+  from the teacher or by hand (thresholds, questions, judge instructions, rules, sender register,
+  models, redaction),
   is replayed over the invented test set and the user's labelled history first. It is applied only
   if it adds no miss and no wrong pass, and shows the before and after numbers. Setting "Apply
   mail improvements": **Ask** (default) or **Automatically when the replay is clean**. Every
   pipeline configuration is kept as a version, and any earlier one can be restored in one click.
 
 **Mail lab (digging in by hand).** A page for inspecting and improving the pipeline directly:
+- *Set aside:* messages the fast stages kept and the judge rejected, to confirm or dismiss
+  (each answer is feedback, as below).
 - *Decision trace* for any kept message: which rule fired, each Laya answer with its
-  probabilities, the nearest examples and their similarities, the fusion result, the gate result,
+  probabilities, the judge's answer, the nearest examples and their similarities, the fusion result, the gate result,
   what the redactor removed, and the exact text that went to the cloud, if any.
 - *Metrics over time:* likes and dislikes, misses found, wrong passes reported, estimated recall
   and precision per stage, per signal and per configuration version.
-- *Tuning with what-if:* edit the thresholds, Laya questions, rules, sender register and redaction
+- *Tuning with what-if:* edit the thresholds, Laya questions, judge instructions, rules, sender register and redaction
   patterns; see the replay result before saving; restore an earlier version.
 - *Export and import* of the labelled examples and traces as JSONL into `data/exports/` (local,
   git-ignored) for analysis outside the app, and import of corrected labels back.
@@ -552,7 +587,33 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       gate never passed a wrong message in any configuration. Speed: Laya ~50 ms per message on
       the GPU, ~6.7 s on the CPU; embeddings ~10 ms on the GPU, ~230 ms on the CPU. Caveat: the
       set is invented and templated, and the safety-net thresholds were chosen while looking at
-      it. Step 3, with the user: label a sample of their own mail on their computer and re-run.
+      it.
+      Step 3 done 2026-12-03 with the user, on their computer (`spikes/s7/real_sample.py`,
+      `label_server.py`, `real_eval.py`; mail, labels and results only in `data/s7/`; counts
+      printed, never content). Over the user's 10,001 INBOX messages dated 2024 to 2025 the fast
+      stages kept 1,392 and forgot 8,606 in 18 minutes on the GPU; Laya refused about half of the
+      real messages as longer than its window until the state was cut to 800, 500 or 300
+      characters (3 errors left). The user labelled 200 (100 kept, 50 forgotten with job words, 50
+      other forgotten): no job mail among the 50 other forgotten, but 6 of the 50 forgotten with
+      job words were job mail (about 117 over the two years); 43 of the 100 kept were not job mail
+      (all "possibly", for the user to confirm); the cloud gate passed 8, 3 of them linked to the
+      wrong company; Laya's kind agreed with the user's on 27 of 63. The combiner retrained on
+      half the labels missed 1 of 32 job emails in the other half.
+      Step 4 done 2026-12-03, the user's idea: a local judge (`spikes/s7/judge.py`, Gemma 4 E4B
+      through Ollama's `/api/chat` with a JSON schema) reads the whole of every message the fast
+      stages keep or forget with job words. On the 200 labels, thinking on: 0 of 137 non-job
+      called job; 2 job emails about the user's own applications and 14 of 18 recruiter outreach
+      called no (it calls that outreach job alerts; the line is being settled with the user); 3
+      of the 6 forgotten job emails rescued; its kind agreed with the user's on 39 of 63; the
+      cloud gate with the one-named-application rule passed 9, 1 linked to the wrong company
+      (against the noisy list of applications pulled from the mail; the app's own list is
+      exact). Thinking off: 0.3 s per message on the GPU instead of 3.1 s, 1 non-job called job,
+      2 wrong links. What helped the prompt: a "Bulk mail" line (25 of 27 job alerts carry list
+      headers, 5 of 18 outreach), explicit outreach and alert definitions, and asking for the
+      hiring employer rather than an agency or hiring software. Design adopted (stage 5 above).
+      Caveat: the prompt was tuned on these 200.
+      Step 5, to close S7: settle outreach with the user, freeze the prompt, then check on 100
+      fresh messages the user labels (0 missed and 0 wrong cloud passes targeted).
 - [ ] S8 Embeddings: candidate local embedding models on an invented CV, jobs and form questions;
       check the answer lookup finds paraphrased questions and the prefilter ranks sensibly.
 
@@ -577,8 +638,9 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - [ ] F6 Onboarding: CV upload (DOCX, PDF), profile role questionnaire, target searches, approved
       answers vault (contract 3).
 - [ ] F7 `OllamaClient` (loopback only, local models only, contract 1: Laya decisions through
-      `/v1/systemone`, embeddings, which device Ollama uses) and `VectorStore` (embedding table,
-      cosine search, FTS5 fallback); Settings: decision model, embedding model, local AI device,
+      `/v1/systemone`, the judge's chat through `/api/chat` with a JSON schema, embeddings, which
+      device Ollama uses) and `VectorStore` (embedding table,
+      cosine search, FTS5 fallback); Settings: decision model, judge model, embedding model, local AI device,
       Ollama status.
 
 ### Phase 2: discovery
@@ -641,10 +703,13 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - [ ] M2 Header rules: sender register (recruiting systems, scheduling tools, assessment
       platforms), applied-company domains, thread matching, allow and block lists.
 - [ ] M3 `LocalTriage` (Laya, four questions), `MailLinker` (embeddings), the logistic combiner
-      with its keep bar, the fixed safety net and the 0.9 certain bar (S7); local classification and dates; "possibly job-related" confirmation; Mail
+      with its keep bar, the fixed safety net and the 0.9 certain bar (S7); `MailJudge` (Gemma 4
+      E4B, thinking on, fixed schema, no tools) over everything kept and everything forgotten
+      with job words, and the set-aside list (S7 step 4); local classification and dates; "possibly job-related" confirmation; Mail
       log page. Before building: test the whole concept with the user (missed messages and
       wrongly passed messages, contract 5).
-- [ ] M4 `CloudGate` and `Redactor`; the "Job-related emails and the cloud AI" setting (Never /
+- [ ] M4 `CloudGate` (the judge's yes, a kind worth acting on, exactly one application named in
+      the mail) and `Redactor`; the "Job-related emails and the cloud AI" setting (Never /
       Ask / Automatically) with consent from the app or Telegram; the mail role; tracker updates,
       deadlines, urgent notifications.
 - [ ] M5 Follow-up: no-reply reminders, follow-up drafts sent by the user from their own mail
@@ -684,5 +749,9 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - 2026-12-01: a feedback loop teaches the mail pipeline (Like and Dislike, missed mail, incidents),
   with replay before every change, versioned configurations and a Mail lab for manual work
   (contract 5).
+- 2026-12-03: a local judge model (Gemma 4 E4B through Ollama) reads the whole of each candidate
+  message before the cloud gate; its yes makes mail certain, its no sets kept mail aside instead
+  of forgetting it, and it can only narrow what reaches the cloud, which still gets the same
+  minimised text (the user's idea, after S7 step 4; contract 5).
 - 2026-11-30: the local decision model is Laya through Ollama, on CPU or GPU, combined with header
   rules and embeddings; the cloud gets only minimised, job-related messages (contract 5).

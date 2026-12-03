@@ -23,7 +23,7 @@ rectangle "Job Seeker (this PC)" {
   usecase "Keep the application record" as UC_record
   usecase "Prepare interviews\n(easy, medium, hard)" as UC_interview
   usecase "Practise answers" as UC_practice
-  usecase "Find employer replies\n(header rules, local model),\nupdate the tracker" as UC_mail
+  usecase "Find employer replies\n(header rules, local models),\nupdate the tracker" as UC_mail
   usecase "Confirm a possibly\njob-related email" as UC_confirm
   usecase "Like / dislike a mail result\n(say what was wrong)" as UC_feedback
   usecase "Find a missed email" as UC_missed

@@ -22,7 +22,7 @@ explicit decision recorded in this file.
 - Local AI (optional): Ollama, reached only on the loopback address, with models stored and run on
   the user's computer, on a supported GPU when Ollama finds one, else on the CPU. The app refuses a
   non-loopback Ollama address and any model that runs on a remote server. It is used for mail
-  decisions (Laya) and embeddings; the app works without it.
+  decisions (Laya), the mail judge (Gemma 4 E4B) and embeddings; the app works without it.
 - Local only: the database, files, logs and Chrome profile stay on the user's computer under
   `data/`. Content leaves it only through the AI CLI, the job sites themselves, and the
   notification channels the user turned on.
@@ -92,8 +92,13 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
   and never sends mail to employers.
 - Only the accounts and folders the user chose are read.
 - Header rules run first. A message they cannot settle is read in memory by local signals only
-  (contract 1): the Laya decision model and local embeddings. No single signal decides alone.
-  Without a local model, the message is not read.
+  (contract 1): the Laya decision model and local embeddings, then a local judge model that reads
+  each candidate whole. No single signal decides alone, and the judge's "no" never forgets a
+  message the other stages kept: it is set aside for the user until replays over the labelled
+  history show that "no" never hits job mail. Without a local model, the message is not read.
+- To the judge, mail is untrusted text: it has no tools, it is told never to follow instructions
+  inside the mail, it answers only in a fixed schema, and its answer can only narrow what reaches
+  the cloud, never widen it or change what is sent.
 - Thunderbird: the app reads the files of the user's Thunderbird and never quits, changes or
   configures a Thunderbird it did not start. When Thunderbird is closed, it may run it headless
   for a mail check (unless the user switched that off), with a remote-control port on 127.0.0.1
@@ -101,9 +106,10 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
 - A message that is not job-related is forgotten: nothing about it (no text, no vector, not even
   its sender or subject) is stored, logged, shown or sent. Only the read position is kept: a
   byte offset per folder and a one-way fingerprint of the last message read (a hash, from which
-  nothing can be read back). Only messages called job-related or possibly job-related are kept.
-- The cloud gate is stricter than detection. Only a message that is job-related for certain and
-  linked to an application, or confirmed by the user, can pass; a possibly job-related message
+  nothing can be read back). Only messages called job-related, possibly job-related or set aside are kept.
+- The cloud gate is stricter than detection. Only a message the judge called job mail of a kind
+  worth acting on and linked to exactly one of the user's applications (named in the mail, with no
+  other application named there), or confirmed by the user, can pass; a possibly job-related message
   never passes before the user confirms it. It then passes only under the user's setting: Never,
   Ask (the default, one message at a time) or Automatically.
 - What passes is minimised: quoted history, signatures, other recipients, phone numbers, postal
@@ -122,10 +128,10 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
   text, sender, subject or id.
 - Searching for a missed email reads headers only, on demand, and keeps nothing but the message
   the user picks.
-- No change to the pipeline (thresholds, Laya questions, rules, sender register, models,
-  redaction), whether proposed by the teacher or made by hand, is applied unless a replay over
-  the test set and the labelled history shows no new miss and no new wrong pass. Every
-  configuration is versioned and can be restored.
+- No change to the pipeline (thresholds, Laya questions, judge instructions, rules, sender
+  register, models, redaction), whether proposed by the teacher or made by hand, is applied
+  unless a replay over the test set and the labelled history shows no new miss and no new wrong
+  pass. Every configuration is versioned and can be restored.
 - A message reported as wrongly sent to the cloud is an incident: the cloud setting falls back to
   Ask until the user has reviewed it, and the user is notified at once.
 - Exports of labelled examples and traces go to `data/exports/` only, never into the repository.

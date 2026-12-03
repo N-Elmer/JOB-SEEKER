@@ -76,6 +76,7 @@ package "src/agent/LLM" {
   class RunEvent
   class OllamaClient {
     +decide(state, questions)
+    +chat(messages, schema)
     +embed(texts)
     +device(): str
   }
@@ -135,6 +136,9 @@ package "src/agent/tools" {
   class HeaderRules
   class LocalTriage
   class MailLinker
+  class MailJudge {
+    +judge(message, applications): verdict
+  }
   class CloudGate {
     +passes(message): bool
   }
@@ -229,6 +233,8 @@ Tray ..> Thunderbird : Open Thunderbird
 MailWatcher o-- HeaderRules
 MailWatcher o-- LocalTriage
 MailWatcher o-- MailLinker
+MailWatcher o-- MailJudge
+MailJudge --> OllamaClient : judge model, fixed schema
 MailWatcher o-- CloudGate
 LocalTriage --> OllamaClient : Laya
 MailLinker --> VectorStore

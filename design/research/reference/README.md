@@ -241,6 +241,35 @@ English 421m bf16 variant) and `nomic-embed-text` (S8 picks the final embedding 
   Intel cards through Vulkan. `GGML_VK_VISIBLE_DEVICES=-1 OLLAMA_LLM_LIBRARY=cpu` and a check of
   the "inference compute" line in its log (`library=cpu`) make sure.
 - A model pull that is interrupted resumes from its partial blob on the next `ollama pull`.
+- Real mail (step 3, 2026-12-03, counts only): Laya answers HTTP 400 "prompt longer than context"
+  for about half of real messages at 1,200 characters of state, since its 512 tokens hold the
+  instructions and options too. Retrying with 800, 500 and 300 characters left 3 errors in 10,001.
+  The app must cut on that error, not assume a fixed size.
+- 25 of 27 job alerts in the user's labelled mail carried `List-Unsubscribe` or `List-Id`; 5 of 18
+  recruiter outreach did. Laya's "mass mailing" answer was high for all 18 outreach, so the header
+  separates them better than the model does.
+
+## The local mail judge (S7 step 4)
+
+Measured 2026-12-03 with `gemma4:e4b` (7.5B parameters stored, 4B effective, Q4_K_M, about 6.6 GB,
+128k-token context, Apache 2.0; vision, audio, tools and thinking capabilities, thinking on by
+default).
+
+- Called with `POST /api/chat` and `{"model", "messages", "format": <JSON schema>, "think":
+  true|false, "stream": false, "keep_alive": "10m", "options": {"temperature": 0, "num_ctx":
+  8192}}`; the answer is `message.content`, a JSON object that follows the schema (with thinking
+  on, the reasoning comes separately in `message.thinking`). No parse error in 600 calls.
+- Speed per message on the RTX 4080 with about 6,000 characters of mail and 77 application names
+  in the prompt: thinking off 0.3 s (median), thinking on 3.1 s (slowest 5.3 s); the first call
+  loads the model (about 25 s). On the CPU alone (i9-13900HK, the CPU-only server above): thinking on
+  about 50 s per message (slowest 83 s), off about 28 s. Laya, the embedding model and the judge fit together in
+  12 GB of GPU memory.
+- Accuracy on the user's 200 labels: see the plan, S7 step 4. Thinking on was slightly better
+  (no non-job called job, one wrong company link fewer).
+- With a list of companies in the prompt, the judge picks a listed name that appears in the mail
+  even when it is an agency or hiring system and not the employer; asking for "the hiring
+  employer, not an agency, job board or hiring software" and a gate rule that exactly one listed
+  application is named in the mail brought wrong links from 7 to 1.
 
 ## Laya, the local decision model
 
@@ -273,7 +302,7 @@ and [Ollama's announcement of decision models](https://ollama.com/blog/decision-
 | Codex | codex-cli 0.172.0: `exec` with `--json`, `--output-schema`, `-s`, `-m`, `-c`, `--ephemeral`, `--skip-git-repo-check` | AI engine |
 | Google Chrome | current stable | the agent's browser (its own profile in `data/chrome-profile`) |
 | LibreOffice | 26.8 (snap) | DOCX to PDF; the snap can only reach files under the home folder |
-| Ollama (optional) | 0.40, NVIDIA RTX 4080 Laptop GPU (12 GB) and 32 GB RAM; CPU-only also supported | Laya mail decisions and local embeddings; thresholds and the embedding model chosen by measurement in S7 and S8 |
+| Ollama (optional) | 0.40, NVIDIA RTX 4080 Laptop GPU (12 GB) and 32 GB RAM; CPU-only also supported | Laya mail decisions, the mail judge (`gemma4:e4b`) and local embeddings; thresholds and the embedding model chosen by measurement in S7 and S8 |
 | Thunderbird | 161 (snap) | mail, read from its local mbox files; profile found from `profiles.ini` in `~/.thunderbird/` or `~/snap/thunderbird/common/.thunderbird/` |
 
 Thunderbird's IMAP folders are stored as mbox files (`ImapMail/<server>/<folder>`) when the

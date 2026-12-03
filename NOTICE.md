@@ -25,8 +25,9 @@ mail are invented.
 | Google Chrome | the agent's browser | Google's terms |
 | LibreOffice | CV and cover letter PDFs | MPL-2.0 |
 | Thunderbird | the mail the app reads (read-only) | MPL-2.0 |
-| Ollama | the local decision model and embeddings (optional) | MIT |
+| Ollama | the local decision model, mail judge and embeddings (optional) | MIT |
 | Laya (Convai Innovations) | the local mail decision model (optional) | Apache-2.0 |
+| Gemma 4 E4B (Google) | the local mail judge (optional) | Apache-2.0 |
 
 Claude Code, Codex, Google Chrome, LibreOffice, Thunderbird, Ollama, Telegram and the job sources
 are named only as tools and services the app works with. This project is not affiliated with or

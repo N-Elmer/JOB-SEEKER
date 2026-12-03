@@ -154,12 +154,14 @@ entity mail_message {
   sender
   subject
   thread_ids
-  settled_by (header rule/fusion/user)
+  settled_by (header rule/fusion/judge/user)
   matched_rule
   laya_probability
   laya_kind
   link_similarity
-  verdict (certain/possibly)
+  judge_verdict (yes/no)
+  judge_kind
+  verdict (certain/possibly/set_aside)
   confirmed_by_user
   kind
   application_id

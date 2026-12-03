@@ -1,6 +1,6 @@
 # Software Development Life Cycle
 
-Updated: 2026-11-30. This file owns the process and the current checkpoint. Tasks live in
+Updated: 2026-12-03. This file owns the process and the current checkpoint. Tasks live in
 [the plan](../plan/plan.md); the rules that bind every change live in
 [the contracts](../plan/contracts.md).
 
@@ -49,5 +49,11 @@ S6 passed (tray icon and menu published over D-Bus with the system's GLib, no tr
 autostart entry validated and launched; venv rebuilt with --system-site-packages). 2026-12-02: S7 steps 1 and 2 done on an invented set (header rules,
 Laya, embeddings, a learned combiner with a fixed safety net and cloud gate: 0 missed, 0 wrong
 cloud passes, also on never-seen kinds of mail; Laya ~50 ms per message on the GPU, ~6.7 s on the
-CPU). Next: S7 step 3 with the user (a labelled sample of their own mail, on their computer), then
-S8 (embeddings), the last spikes of Phase 0.
+CPU). 2026-12-03: S7 step 3 with the user: 200 of their own 2024 to 2025 messages labelled on
+their computer, counts only; the fast stages forgot about 117 job emails over two years among
+those with job words, and linked 3 of 8 cloud passes to the wrong company. Step 4, the user's
+idea: a local judge (Gemma 4 E4B through Ollama) reads every candidate whole; on the labels it
+called no non-job mail job, rescued 3 of the 6 misses and left 1 wrong link; adopted as stage 5
+with a set-aside list (plan, contract 5, diagrams). Next: settle outreach against job alerts with
+the user, freeze the judge's prompt, check on 100 fresh labelled messages (S7 step 5), then S8
+(embeddings), the last spike of Phase 0.

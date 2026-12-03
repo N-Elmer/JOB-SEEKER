@@ -12,9 +12,9 @@ link to the console):
 | **Application** | Posting snapshot, URL, CV and cover letter used, answers given, timeline (user and mail), Fill button (Ready only), follow-up draft, interview prep | Practice |
 | **Practice** | One question at a time, difficulty filter, the user's answer, score, model answer | Application |
 | **Mail log** | Every kept message: date, sender, subject, the stage and rule that settled it (header rule or local model), classification, linked application, cloud AI status (kept local / waiting for consent / sent). "Possibly job-related" messages to confirm (Yes / No). Actions: Like, Dislike (with what was wrong), Allow for the cloud AI, Keep local, Delete, Allow or Block sender, Find a missed email, Open in Mail lab | Application; Mail lab |
-| **Mail lab** | Decision trace of any kept message (rule, Laya answers and probabilities, nearest examples, fusion, gate, what was redacted, exact text sent to the cloud); metrics over time per stage, signal and configuration version; what-if tuning of thresholds, Laya questions, rules, sender register and redaction with a replay before saving; proposals from the teacher; configuration versions with restore; JSONL export and import | Mail log |
+| **Mail lab** | Set aside: messages the fast stages kept and the local judge rejected, to confirm or dismiss; decision trace of any kept message (rule, Laya answers and probabilities, nearest examples, fusion, the judge's answer, gate, what was redacted, exact text sent to the cloud); metrics over time per stage, signal and configuration version; what-if tuning of thresholds, Laya questions, judge instructions, rules, sender register and redaction with a replay before saving; proposals from the teacher; configuration versions with restore; JSONL export and import | Mail log |
 | **Console** | Runs list; live or replayed run in readable or raw view; cancel | (none) |
-| **Settings** | Engine (Claude Code by default, or Codex) for all roles or per role, model and effort per role; schedule, quiet hours, pause, budget; searches and company watchlist; sources; notifications and Telegram pairing; email (SMTP); mail accounts and folders, "Check mail while Thunderbird is closed" (on by default), allow and block lists, "Job-related emails and the cloud AI" (Never / Ask / Automatically); decision model, embedding model, local AI device (Automatic / CPU only) and Ollama status; "Apply mail improvements" (Ask / Automatically when the replay is clean); the agent's Chrome (open to sign in); autostart; console mode | (none) |
+| **Settings** | Engine (Claude Code by default, or Codex) for all roles or per role, model and effort per role; schedule, quiet hours, pause, budget; searches and company watchlist; sources; notifications and Telegram pairing; email (SMTP); mail accounts and folders, "Check mail while Thunderbird is closed" (on by default), allow and block lists, "Job-related emails and the cloud AI" (Never / Ask / Automatically); decision model, judge model, embedding model, local AI device (Automatic / CPU only) and Ollama status; "Apply mail improvements" (Ask / Automatically when the replay is clean); the agent's Chrome (open to sign in); autostart; console mode | (none) |
 
 Tray menu: Open, Search now, Pause, Console, Open Thunderbird, Quit. While a background mail check
 runs Thunderbird headless, a desktop notification says "Checking mail"; Open Thunderbird stops the
@@ -39,11 +39,15 @@ PC starts ─► tray (minimised) ─► scheduler: discover ─► match ─►
              Thunderbird files ─► header rules ─► job-related for certain ───────────────┐
                                         │ unsettled                                     │
                                         ▼                                               │
-             Laya + embeddings (Ollama, in memory) ─► not a job ─► forgotten, no trace
-                                        │ job-related / possibly (user confirms)        │
+             Laya + embeddings (Ollama, in memory) ─► low, no job words ─► forgotten, no trace
+                                        │ kept, or forgotten with job words             │
+                                        ▼                                               │
+             local judge (Gemma, in memory, reads it whole) ─► no ─► set aside (Mail lab),
+                                        │                          or forgotten if only job words
+                                        │ yes: job-related for certain                  │
                                         ▼                                               ▼
                          local classification ─► tracker, notifications, follow-up reminders
-                                        │ cloud gate (certain + linked) and setting: Ask ─► Allow
+                                        │ cloud gate (judge yes + one application named) and setting: Ask ─► Allow
                                         ▼
                          minimised message ─► mail role (cloud): action needed, interview prep
 ```
