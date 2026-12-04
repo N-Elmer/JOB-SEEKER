@@ -20,6 +20,8 @@ TABLE = {
     "discover": ((), 600),
     # D3: the searches and summary in the prompt; the app checks each website before the user sees it
     "suggest": ((), 600),
+    # D5: a few jobs per run with the CV (no name or contact lines) and searches in the prompt
+    "match": ((), 900),
 }
 
 

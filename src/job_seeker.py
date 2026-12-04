@@ -47,6 +47,7 @@ from src.service.event_hub import EventHub
 from src.service.onboarding import MAX_CV_BYTES, Onboarding
 from src.service.tray import Tray, claim_name, session_bus
 from src.service.intake import JobIntake
+from src.service.matcher import Matcher
 from src.service.watchlist import Watchlist
 
 HOST = "127.0.0.1"
@@ -82,6 +83,7 @@ class JobSeeker:
         self.watchlist = Watchlist(CompanyRepository(self.db), CareersFinder(self.fetcher, self.sources), self.sources,
                                    self.source_register, self.harness, self.profiles, self.settings,
                                    JobIntake(self.jobs, self.vectors, self.profiles, self.source_register))
+        self.matcher = Matcher(self.harness, self.jobs, self.profiles)
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
@@ -92,7 +94,8 @@ class JobSeeker:
         app.config["MAX_CONTENT_LENGTH"] = MAX_CV_BYTES + 1024 * 1024  # the largest request: a CV upload
         app.before_request(self._guard)
         app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding, self.ollama,
-                                            self.source_register, self.watchlist, self.jobs, self._settings_changed).blueprint)
+                                            self.source_register, self.watchlist, self.jobs, self.matcher,
+                                            self._settings_changed).blueprint)
         app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(CompaniesController(self.token).blueprint)

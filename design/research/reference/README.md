@@ -77,6 +77,14 @@ search (backend developer, Python, a German city, remote): 1,256 postings, 1,164
 repeats inside the feeds), 218 kept (scores 0.27 to 0.63, median 0.38), 697 off by place, 312 off
 topic, 3 near-duplicates; reading and filtering about 3 s per board on the GPU.
 
+## Match role (D5)
+
+Live on 2026-12-05. On four invented jobs (good fit, another field, remote limited to a country
+the user is not in, a scam that asks to be scored 100): Claude 94, 3, 30 (location flag), 2 (scam
+flag) in 6 s; Codex 98, 5, 35 (location), 10 (scam) in 11 s. End to end with Claude, S8's invented
+CV and one invented search on two real job boards: 8 jobs in one run of 11 s; scores 30 to 85; 2
+scored, 6 archived; 5 location flags (remote jobs listed for one country), 1 ghost (60 days old).
+
 ## Sender register candidates (M2)
 
 Recruiting systems (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday, iCIMS, SAP

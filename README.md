@@ -66,7 +66,9 @@ careers page, and Job Seeker finds its job board or reads its careers page with 
 (D2), and suggests employers for your job searches, checking each website before you see it
 (D3). What it finds is stored once, with repeats and the same job from two places found, and
 filtered by your locations, your words and closeness to your CV, every filtered job kept with
-its reason (D4). Next: scoring each job against your profile (D5).
+its reason (D4). Each kept job is then scored against your CV by the match agent, with its
+reasons, your gaps, and flags for likely ghost jobs, scams and places you cannot work from (D5).
+Next: the schedule, the Inbox and notifications (D6).
 
 ## Requirements
 

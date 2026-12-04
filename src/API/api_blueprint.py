@@ -22,6 +22,7 @@ from src.model.profile import SENSITIVE
 from src.service.autostart import Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import Onboarding, OnboardingError
+from src.service.matcher import Matcher, MatchError
 from src.service.watchlist import Watchlist, WatchlistError
 
 KEEPALIVE = 15  # seconds between comments that keep an idle stream open
@@ -56,10 +57,11 @@ PROFILE = _obj({
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
                  ollama: OllamaClient, sources: SourceRepository, watchlist: Watchlist, jobs: JobRepository,
-                 on_change: Callable[[], None] = lambda: None):
+                 matcher: Matcher, on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
         self.onboarding, self.ollama, self.sources, self.watchlist, self.jobs = onboarding, ollama, sources, watchlist, jobs
+        self.matcher = matcher
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -83,6 +85,7 @@ class ApiBlueprint:
         bp.delete("/companies/<int:company_id>")(self.remove_company)
         bp.get("/companies/suggestions")(self.suggestions)
         bp.get("/jobs")(self.job_list)
+        bp.post("/jobs/match")(self.match)
         bp.post("/companies/suggest")(self.suggest)
         bp.post("/companies/suggestions/add")(self.add_suggestion)
         bp.post("/companies/suggestions/dismiss")(self.dismiss_suggestion)
@@ -244,10 +247,23 @@ class ApiBlueprint:
         return jsonify(removed=True)
 
     def job_list(self):
-        """Stored jobs, newest first (?state=discovered|filtered_out|..., ?limit=n up to 1000), and the
-        count in each state. The Inbox (D6) reads these."""
+        """Stored jobs, newest first (?state=discovered|filtered_out|scored|..., ?limit=n up to 1000),
+        each with its match when scored, the count in each state, and the matcher's state. The
+        Inbox (D6) reads these."""
         limit = min(max(request.args.get("limit", 200, type=int), 1), 1000)
-        return jsonify(counts=self.jobs.counts(), jobs=[asdict(j) for j in self.jobs.recent(request.args.get("state"), limit)])
+        jobs = self.jobs.recent(request.args.get("state"), limit)
+        matches = self.jobs.matches([j.id for j in jobs])
+        return jsonify(counts=self.jobs.counts(), matching=self.matcher.state(),
+                       jobs=[dict(asdict(j), match=asdict(matches[j.id]) if j.id in matches else None) for j in jobs])
+
+    def match(self):
+        """Score the next few kept jobs with the match role."""
+        try:
+            return jsonify(run=self.matcher.start()), 202
+        except MatchError as e:
+            abort(409, str(e))
+        except NoEngine as e:
+            abort(409, str(e))
 
     def suggestions(self):
         return jsonify(self.watchlist.suggestions())

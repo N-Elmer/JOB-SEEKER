@@ -97,4 +97,7 @@ JobTech added as a job board (CC0, no key); The Muse left out (its terms forbid 
 near-duplicates and relevance in plain code with the local embeddings; filtered jobs kept with
 their reason), measured on S8's invented set and live on six job boards, where the first
 near-duplicate rule proved too loose and was tightened. 79 tests (11 live). Next: D5 (match
-role).
+role). D5 done: the match role (8 jobs a run, the CV without name or contact lines; score, reasons,
+gaps, ghost, scam and location flags; scored or archived under the user's bar), checked live on
+both CLIs with invented jobs and end to end on real job boards. 82 tests (12 live). Next: D6
+(scheduler, Inbox, notifications).

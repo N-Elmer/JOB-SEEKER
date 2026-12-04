@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import astuple, fields
 
 from src.database.database import Database
-from src.model.job import Job
+from src.model.job import Job, Match
 
 COLUMNS = tuple(f.name for f in fields(Job) if f.name != "id")
 
@@ -38,6 +39,27 @@ class JobRepository:
         with self.db.connect() as con:
             con.executemany("UPDATE job SET state = ?, prefilter_score = ?, filter_reason = ?, duplicate_of = ? WHERE id = ?",
                             [(j.state, j.prefilter_score, j.filter_reason, j.duplicate_of, j.id) for j in jobs])
+
+    def save_match(self, job: Job, match: Match) -> None:
+        """The verdict and the job's new state, together."""
+        with self.db.connect() as con:
+            con.execute("INSERT OR REPLACE INTO match (job_id, score, reasons_json, gaps_json, flags_json, run_id) "
+                        "VALUES (?, ?, ?, ?, ?, ?)", (match.job_id, match.score, json.dumps(match.reasons),
+                                                      json.dumps(match.gaps), json.dumps(match.flags), match.run_id))
+            con.execute("UPDATE job SET state = ? WHERE id = ?", (job.state, job.id))
+
+    def matches(self, ids: list[int]) -> dict[int, Match]:
+        with self.db.connect() as con:
+            rows = con.execute(f"SELECT * FROM match WHERE job_id IN ({', '.join('?' * len(ids))})", ids).fetchall() if ids else []
+        return {r["job_id"]: Match(r["job_id"], r["score"], json.loads(r["reasons_json"] or "[]"), json.loads(r["gaps_json"] or "[]"),
+                                   json.loads(r["flags_json"] or "[]"), r["run_id"]) for r in rows}
+
+    def to_match(self, limit: int) -> list[Job]:
+        """Kept jobs not scored yet, the prefilter's best first (jobs without a score, Ollama off, last)."""
+        with self.db.connect() as con:
+            return [self._job(r) for r in con.execute(
+                "SELECT * FROM job WHERE state = 'discovered' ORDER BY prefilter_score IS NULL, prefilter_score DESC, "
+                "first_seen DESC LIMIT ?", (limit,))]
 
     def get(self, ids: list[int]) -> list[Job]:
         with self.db.connect() as con:

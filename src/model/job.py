@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from src.agent.tools.sources.job_source import Posting
@@ -42,6 +42,20 @@ def canonical_url(url: str) -> str:
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/") or "/", query, ""))
 
 
+FLAGS = ("ghost", "scam", "location")  # an old or fake-looking posting, a scam, a place the user cannot work from
+
+
+@dataclass
+class Match:
+    """The match role's verdict on one job (D5)."""
+    job_id: int
+    score: int  # 0 to 100
+    reasons: list[str] = field(default_factory=list)
+    gaps: list[str] = field(default_factory=list)  # what the job asks that the CV does not show
+    flags: list[dict] = field(default_factory=list)  # [{"kind": one of FLAGS, "why": text}]
+    run_id: int | None = None
+
+
 @dataclass
 class Job:
     url: str
@@ -75,6 +89,12 @@ class Job:
     def text(self) -> str:
         """What its embedding is made of: the parts every source gives, the description cut short."""
         return "\n".join(x for x in (self.title, self.company, self.location, self.description_text[:1500]) if x)
+
+    def score(self, match: Match, min_score: int) -> None:
+        """Scored; archived when below the user's bar (it stays findable, it is just not put forward)."""
+        if self.state != "discovered":
+            raise ValueError(f"a {self.state} job cannot be scored")
+        self.state = "scored" if match.score >= min_score else "archived"
 
     def filter_out(self, reason: str, duplicate_of: int | None = None) -> None:
         if self.state != "discovered":

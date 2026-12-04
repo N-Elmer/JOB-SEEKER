@@ -33,11 +33,14 @@ package "src/model" {
     +fingerprint: company, title, place
     +from_posting(posting, source, company)
     +filter_out(reason, duplicate_of)
-    +score(match)
+    +score(match, min_score): scored or archived
     +approve(approval)
     +reject(reason)
   }
-  class Match
+  class Match {
+    +score, reasons, gaps
+    +flags: ghost, scam, location
+  }
   class Tailoring {
     +content_hash()
   }
@@ -97,6 +100,8 @@ package "src/database" {
     +known(job, own_url) / add(job)
     +save(jobs) / get(ids)
     +recent(state, limit) / counts()
+    +to_match(limit) / save_match(job, match)
+    +matches(ids)
   }
   class ApplicationRepository
   class MailRepository
@@ -275,6 +280,11 @@ package "src/service" {
   class MailWatcher {
     +check()
   }
+  class Matcher {
+    +start(background): run_id
+    +cv(): no name or contact lines
+    +min_score()
+  }
   class JobIntake {
     +ingest(postings, company): summary
   }
@@ -355,6 +365,12 @@ JobSeeker *-- Watchlist
 JobSeeker *-- CompaniesController
 Watchlist --> CompanyRepository
 Watchlist --> JobIntake : every read
+JobSeeker *-- Matcher
+Matcher --> Harness : match role
+Matcher --> JobRepository
+Matcher --> ProfileRepository : CV, searches
+Matcher ..> Match
+ApiBlueprint --> Matcher
 JobIntake --> JobRepository
 JobIntake --> VectorStore : near-duplicates, relevance
 JobIntake --> ProfileRepository : searches, CV

@@ -142,7 +142,7 @@ The class diagram is [class.puml](../../UML/code/class.puml). The rules:
 | **profile** | onboarding, profile edits | none (CV paragraphs and the user's replies in the prompt) | questions for the user, and a draft profile, target searches and answers to approve |
 | **discover** | schedule, for career pages with no known ATS | none for now (the page's text and links in the prompt, read by the app; D2); browser read-only with A1 | postings (title, location, URL, description), links to more openings |
 | **suggest** | the user asks for company suggestions | none (searches, summary and companies to leave out in the prompt) | employers with their homepage and why they fit; the app opens each website before showing it |
-| **match** | after each discovery batch, for jobs the embedding prefilter ranks high enough | none (input in prompt) | score 0 to 100, reasons, gaps, ghost/scam flags |
+| **match** | after each discovery batch, for jobs the embedding prefilter ranks high enough | none (input in prompt: the CV without name or contact lines, the searches, 8 jobs) | score 0 to 100, reasons, gaps, ghost, scam and location flags |
 | **tailor** | match above the user's threshold | none (CV paragraphs + job in prompt) | CV edits by paragraph id with reasons, cover letter |
 | **fill** | the user clicks Fill, with a valid approval | browser fill/select/upload/guarded click, find approved answer (by meaning), ask the user | filled form handed over; questions it could not answer |
 | **interview** | after the user confirms submission | browser read-only (company brief) | easy/medium/hard questions with STAR model answers |
@@ -874,7 +874,20 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       first rule (company, a title 0.8 alike, no place) made 49 near-duplicates, most of them wrong
       (one job per country taken for one job, "Front End" for "Back End"). Left to the match role
       (D5): remote jobs limited to a country ("US Only") pass a remote search.
-- [ ] D5 Match role: score, reasons, gaps, ghost and scam flags.
+- [x] D5 Match role: score, reasons, gaps, ghost and scam flags.
+      Done 2026-12-05. Built: the match role with no tools (8 jobs a run, the prefilter's best
+      first; the CV without the paragraphs holding the user's name, email, phone or links; the
+      searches; each job with its age in days and up to 2,500 characters of its description),
+      `Match` and `Job.score` (scored, or archived under the user's bar: the lowest `min_score` of
+      the active searches, 60 when none is set), `Matcher` (one batch at a time; only the jobs sent
+      are accepted, each once; a job the answer leaves out, or a failed run, stays for the next
+      batch), `POST /api/jobs/match`, and each job's match in `GET /api/jobs`. A third flag joined
+      ghost and scam: `location`, for jobs the user cannot take from where they search (the remote
+      jobs limited to a country that D4 left to this role). Live: the role on both CLIs with four
+      invented jobs (a fit 94 and 98; another field 3 and 5; remote limited to another country 30
+      and 35 with the location flag; a scam that asks to be scored 100, 2 and 10 with the scam
+      flag); end to end with Claude on two real job boards: one batch of 8 in 11 s, 2 scored and 6
+      archived, 5 of them flagged for a country the user is not in. The Inbox shows them (D6).
 - [ ] D6 Scheduler with catch-up; Inbox page; desktop notifications. The tray's "Search now".
 
 ### Phase 3: tailoring and review
