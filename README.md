@@ -48,8 +48,10 @@ Design and Phase 0 (spikes): the risky parts are tested before the app is built.
 and Codex headless with only our tools (S1, S2), the browser and the submit guard (S3), editing a
 Word CV without losing its formatting (S4), reading Thunderbird's mail files incrementally and
 privately (S5), and using Thunderbird whether it is open or closed (S5b, built), the tray icon and
-starting with your computer (S6), and mail accuracy on an invented set (S7, steps 1 and 2: no
-job mail missed and no wrong cloud pass, even on kinds of mail the local model had never seen).
+starting with your computer (S6), mail accuracy (S7: on an invented set, then on a labelled
+sample of real mail, which added a local judge model; no email about your own applications lost
+and no wrong cloud pass on fresh mail), and the local embedding model (S8). Phase 0 is complete;
+the app itself is built next.
 Next: S7 on a labelled sample of your own mail, then embeddings (S8). Nothing runs as an app yet.
 
 ## Requirements
@@ -59,8 +61,8 @@ bindings (`python3-gi`, installed with GNOME), Python 3.12, Google Chrome,
 LibreOffice, and Claude Code or Codex installed and signed in. Optional: Thunderbird (mail; it does
 not need to be open: when it is closed, the app runs it in the background for a minute to check
 mail, and Open Thunderbird in the tray opens yours), Ollama with `ollama pull laya`,
-`ollama pull gemma4:e4b` (the local mail judge, about 7 GB) and an embedding model (the local mail
-models; fast with a GPU, minutes per check on a CPU only). Tested
+`ollama pull gemma4:e4b` (the local mail judge, about 7 GB) and `ollama pull embeddinggemma` (the
+local embedding model); fast with a GPU, minutes per mail check on a CPU only. Tested
 versions are in
 [design/research/reference/README.md](design/research/reference/README.md).
 

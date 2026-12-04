@@ -411,7 +411,8 @@ the application record alone, which the user sends from their own mail client (a
 The app never sends mail to employers.
 
 **Vector store (embeddings in SQLite, no separate database server).** `VectorStore` keeps vectors
-from a local embedding model (through Ollama; the model is chosen in S8, small enough for a CPU)
+from a local embedding model (through Ollama: `embeddinggemma`, 768 dimensions, chosen in S8; about
+9 ms per text on the GPU and 58 ms on the CPU; texts beyond its 2,048 tokens are cut)
 in SQLite as float32 blobs (`embedding` table) and searches them by cosine similarity with numpy.
 A few thousand jobs, answers, questions and confirmed job emails take milliseconds
 (`ponytail:` brute force, sqlite-vec when a search measurably slows). Vectors are kept only for
@@ -422,7 +423,10 @@ a narrow MCP tool:
 - *Near-duplicates:* the same job posted on a company site and a job board.
 - *Approved answers by meaning:* "Do you require sponsorship?" finds the approved answer to "Are
   you authorised to work in <COUNTRY>?". The fill role gets the closest approved answers with their
-  scores and must still ask the user when none fits (contract 3).
+  scores and must still ask the user when none fits (contract 3). Similarity only shortlists, it
+  never answers by itself (S8: the right answer was in the top 3 for every paraphrase, but a
+  similarity bar safe against look-alike questions such as current against expected salary
+  would answer only 6 of 48).
 - *Interview prep:* reuse questions and practice history from similar jobs.
 - *Mail:* stage 3 above (link to the right application, similarity to confirmed job emails).
 
@@ -579,7 +583,8 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       results kept out of the repository. Pick the thresholds and the Laya variant. Keep the test
       bench: it becomes `MailEvaluator` (M7).
       Steps 1 and 2 done 2026-12-02 (`spikes/s7/`, `logs/s7.log`; Laya `latest` = the English
-      421m bf16 variant, embeddings with nomic-embed-text as a stand-in for S8). Invented set: 281
+      421m bf16 variant, embeddings with nomic-embed-text as a stand-in until S8 chose
+      `embeddinggemma`). Invented set: 281
       messages, 136 job, 124 that may pass, 8 invented applications, 22 categories including
       hard negatives. Header rules alone: 42 of 136 job messages missed (all personal-address
       recruiters, agencies, vague subjects), 9 non-job kept (the register's own marketing,
@@ -647,8 +652,28 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       cloud passes** on fresh mail; 3 of 35 outreach still forgotten, left to the feedback loop
       (a Like puts a job site on the allow list); about one non-job message a week set aside.
       Accepted by the user on these terms; S7 closed.
-- [ ] S8 Embeddings: candidate local embedding models on an invented CV, jobs and form questions;
+- [x] S8 Embeddings: candidate local embedding models on an invented CV, jobs and form questions;
       check the answer lookup finds paraphrased questions and the prefilter ranks sensibly.
+      Done 2026-12-04 (`spikes/s8/`, `logs/s8.log`, `logs/s8-cpu.log`). Five models through Ollama
+      with each one's own query and document prefixes: `nomic-embed-text`, `mxbai-embed-large`,
+      `bge-m3`, `embeddinggemma`, `qwen3-embedding:0.6b`. Invented set: a fictional CV and two
+      searches, 30 postings ranked by hand (10 good including one German and one Spanish, 10
+      partial, 10 poor including keyword traps such as a sales role for developer tools), 40
+      approved questions with 48 paraphrases (some German and Spanish), 18 look-alike questions with
+      no approved answer. Prefilter: every model ranked all good postings above all poor ones;
+      good against partial AUC 0.91 to 0.96, `embeddinggemma` best (0.96, 9 good in the top 10,
+      the German and Spanish postings 2nd and 1st). Answers: right answer first for 42 to 46 of
+      48, in the top 3 for 48 of 48 with `embeddinggemma` and `qwen3`; no model could answer
+      safely by similarity alone (1 to 6 of 48 above a bar that no look-alike question reaches),
+      so the lookup shortlists and the fill role decides or asks. Mail contrast signal (S7):
+      AUC 0.94 to 0.99 on the invented set, 0.79 to 0.84 on the user's 300 labelled messages
+      (`nomic` 0.84, `embeddinggemma` 0.82; the contrast examples were written with `nomic`).
+      Speed per posting: 7 to 9 ms on the GPU (`qwen3` 435 ms with its 32k context, ruled out);
+      on the CPU `nomic` 56 ms, `embeddinggemma` 58 ms, `mxbai` 173 ms, `bge-m3` 199 ms. Laya,
+      the judge and `embeddinggemma` loaded together use 8.3 of 12 GB, all on the GPU. Chosen:
+      `embeddinggemma` (best prefilter and answer shortlist, multilingual, fast on a CPU; Gemma
+      Terms of Use, pulled by the user). Switching the mail signal from `nomic` goes through a
+      replay before it applies (contract 5, M7). Phase 0 complete.
 
 ### Phase 1: foundation
 
@@ -783,6 +808,8 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - 2026-12-01: a feedback loop teaches the mail pipeline (Like and Dislike, missed mail, incidents),
   with replay before every change, versioned configurations and a Mail lab for manual work
   (contract 5).
+- 2026-12-04: the embedding model is `embeddinggemma` through Ollama (after S8); similarity
+  shortlists approved answers and never answers a form question by itself (contract 3).
 - 2026-12-04: S7 closed on the user's terms: no email about the user's own applications lost and
   no wrong cloud pass on fresh labelled mail; outreach the pipeline still forgets is left to the
   feedback loop. Forgotten mail that names one of the user's applications is set aside instead

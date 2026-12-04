@@ -60,5 +60,7 @@ the user, freeze the judge's prompt, check on 100 fresh labelled messages (S7 st
 frozen, step 5 done: on 100 fresh labelled messages, no email about the user's own applications
 lost (with a plain-code rule: mail naming one of their applications is set aside, never
 forgotten) and 0 wrong cloud passes; 3 of 35 outreach still forgotten, left to the feedback loop.
-S7 passed on the user's terms (contract 5 updated). Next: S8 (embeddings), the last spike of
-Phase 0.
+S7 passed on the user's terms (contract 5 updated). S8 passed: `embeddinggemma` chosen as the
+embedding model (best job prefilter and answer shortlist on an invented set, multilingual, 58 ms
+per text on a CPU; Laya, the judge and it fit in 12 GB of GPU together); similarity only
+shortlists form answers. Phase 0 complete. Next: Phase 1, foundation (F1 onwards).

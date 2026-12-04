@@ -219,7 +219,7 @@ Measured 2026-12-02 on Ubuntu 24.04, GNOME 46 on X11, with the AppIndicator exte
 ## Mail mining on Ollama (S7)
 
 Measured 2026-12-02 with Ollama 0.40.15 (system service), `laya:latest` (digest 1f196b378202, the
-English 421m bf16 variant) and `nomic-embed-text` (S8 picks the final embedding model).
+English 421m bf16 variant) and `nomic-embed-text` (S8 then chose `embeddinggemma`).
 
 - `POST /v1/systemone` with `{"model": "laya", "state": "<text>", "questions": {name: {"type":
   "noul"|"choice"|"score", "instructions": "...", "criteria": ...}}}` answers in the questions'
@@ -276,6 +276,26 @@ default).
   did not all carry over. A plain-code rule (mail naming one of the user's applications is never
   forgotten) covered the miss that mattered. Details in the plan, S7 step 5.
 
+## Embedding models (S8)
+
+Measured 2026-12-04 with Ollama 0.40.15 on the invented set in `spikes/s8/data.py` (numbers in the
+plan, S8).
+
+- `POST /api/embed` with `{"model", "input": [texts], "keep_alive"}` returns `embeddings`; vectors
+  are normalised before the dot product. Ollama cuts input beyond the model's context unless told
+  not to.
+- Each model wants its own prefixes: `nomic-embed-text` `search_query: ` / `search_document: ` /
+  `classification: `; `mxbai-embed-large` a query instruction ("Represent this sentence for
+  searching relevant passages: "), no document prefix; `bge-m3` none; `embeddinggemma` `task:
+  search result | query: ` / `title: none | text: `, and `task: sentence similarity | query: ` or
+  `task: classification | query: `; `qwen3-embedding` `Instruct: <task>\nQuery: ` on queries only.
+- `embeddinggemma`: 307M parameters, BF16, 768 dimensions, 2,048-token context, about 620 MB;
+  Gemma Terms of Use. `qwen3-embedding:0.6b` loads with a 32k context (4.6 GB) and was about 50
+  times slower per text than the others on the same GPU.
+- Look-alike form questions ("What is your current salary?" against "What are your salary
+  expectations?", Java against Python years) score as high as true paraphrases on every model:
+  similarity can shortlist answers, never pick one alone.
+
 ## Laya, the local decision model
 
 From [its Ollama page](https://ollama.com/library/laya), [its Hugging Face card](https://huggingface.co/convaiinnovations/laya)
@@ -307,7 +327,7 @@ and [Ollama's announcement of decision models](https://ollama.com/blog/decision-
 | Codex | codex-cli 0.172.0: `exec` with `--json`, `--output-schema`, `-s`, `-m`, `-c`, `--ephemeral`, `--skip-git-repo-check` | AI engine |
 | Google Chrome | current stable | the agent's browser (its own profile in `data/chrome-profile`) |
 | LibreOffice | 26.8 (snap) | DOCX to PDF; the snap can only reach files under the home folder |
-| Ollama (optional) | 0.40, NVIDIA RTX 4080 Laptop GPU (12 GB) and 32 GB RAM; CPU-only also supported | Laya mail decisions, the mail judge (`gemma4:e4b`) and local embeddings; thresholds and the embedding model chosen by measurement in S7 and S8 |
+| Ollama (optional) | 0.40, NVIDIA RTX 4080 Laptop GPU (12 GB) and 32 GB RAM; CPU-only also supported | Laya mail decisions, the mail judge (`gemma4:e4b`) and local embeddings (`embeddinggemma`); thresholds and models chosen by measurement in S7 and S8 |
 | Thunderbird | 161 (snap) | mail, read from its local mbox files; profile found from `profiles.ini` in `~/.thunderbird/` or `~/snap/thunderbird/common/.thunderbird/` |
 
 Thunderbird's IMAP folders are stored as mbox files (`ImapMail/<server>/<folder>`) when the

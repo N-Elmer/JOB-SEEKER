@@ -28,6 +28,7 @@ mail are invented.
 | Ollama | the local decision model, mail judge and embeddings (optional) | MIT |
 | Laya (Convai Innovations) | the local mail decision model (optional) | Apache-2.0 |
 | Gemma 4 E4B (Google) | the local mail judge (optional) | Apache-2.0 |
+| EmbeddingGemma (Google) | the local embedding model (optional; pulled by the user, not distributed with the app) | Gemma Terms of Use |
 
 Claude Code, Codex, Google Chrome, LibreOffice, Thunderbird, Ollama, Telegram and the job sources
 are named only as tools and services the app works with. This project is not affiliated with or
