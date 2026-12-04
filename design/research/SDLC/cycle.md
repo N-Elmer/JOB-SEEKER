@@ -63,4 +63,6 @@ forgotten) and 0 wrong cloud passes; 3 of 35 outreach still forgotten, left to t
 S7 passed on the user's terms (contract 5 updated). S8 passed: `embeddinggemma` chosen as the
 embedding model (best job prefilter and answer shortlist on an invented set, multilingual, 58 ms
 per text on a CPU; Laya, the judge and it fit in 12 GB of GPU together); similarity only
-shortlists form answers. Phase 0 complete. Next: Phase 1, foundation (F1 onwards).
+shortlists form answers. Phase 0 complete. F1 done: the app starts (`python app.py`), keeps its schema in `data/`, binds
+127.0.0.1, refuses foreign Hosts and any change without the per-install token; 8 tests green.
+Next: F2 (engines).

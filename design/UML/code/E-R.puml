@@ -5,6 +5,11 @@ skinparam shadowing false
 hide circle
 skinparam linetype ortho
 
+entity setting {
+  *key
+  --
+  value_json (incl. the per-install request token; never credentials)
+}
 entity profile {
   *id : 1 (single row)
   --
@@ -208,6 +213,7 @@ entity mail_config {
   --
   thresholds_json
   laya_questions_json
+  judge_instructions_json
   rules_json
   created_at
   created_by (teacher/user)
@@ -225,6 +231,7 @@ entity mail_cursor {
   *account_folder
   --
   mbox_offset
+  anchor (one-way fingerprint of the last message read)
   mtime
 }
 entity decision {

@@ -53,7 +53,13 @@ package "src/model" {
 }
 
 package "src/database" {
-  class Database
+  class Database {
+    +connect()
+    +migrate()
+  }
+  class Paths {
+    +create()
+  }
   class ProfileRepository
   class JobRepository
   class ApplicationRepository
@@ -193,6 +199,8 @@ Notifier <|-- TelegramNotifier
 Notifier <|-- EmailNotifier
 
 JobSeeker *-- Database
+JobSeeker *-- Paths
+JobSeeker *-- SettingsRepository : install token
 JobSeeker *-- Harness
 JobSeeker *-- Scheduler
 JobSeeker *-- Tray

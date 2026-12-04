@@ -50,8 +50,9 @@ Word CV without losing its formatting (S4), reading Thunderbird's mail files inc
 privately (S5), and using Thunderbird whether it is open or closed (S5b, built), the tray icon and
 starting with your computer (S6), mail accuracy (S7: on an invented set, then on a labelled
 sample of real mail, which added a local judge model; no email about your own applications lost
-and no wrong cloud pass on fresh mail), and the local embedding model (S8). Phase 0 is complete;
-the app itself is built next.
+and no wrong cloud pass on fresh mail), and the local embedding model (S8). Phase 0 is complete. The app
+itself is being built: so far it starts, keeps its database in `data/` and accepts changes only
+from its own pages (F1).
 Next: S7 on a labelled sample of your own mail, then embeddings (S8). Nothing runs as an app yet.
 
 ## Requirements
@@ -72,6 +73,9 @@ versions are in
 python3 -m venv --system-site-packages venv   # to see the system's GTK bindings (gi)
 . venv/bin/activate
 python -m pip install -r requirements.txt
+cp .env.sample .env                           # optional: port and data folder
+python app.py                                 # then open http://127.0.0.1:8765/
+python -m unittest discover -v -s tests -t .  # the tests, on invented data
 ```
 
 Your own data (CV, profile, applications, the agent's Chrome profile, logs) goes in `data/`, which

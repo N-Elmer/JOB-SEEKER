@@ -1,0 +1,38 @@
+"""The SQLite database: one file under data/, the schema applied at every start."""
+
+from __future__ import annotations
+
+import contextlib
+import sqlite3
+from pathlib import Path
+
+SCHEMA = Path(__file__).with_name("schema.sql")
+
+
+class Database:
+    def __init__(self, path: Path | str):
+        self.path = str(path)
+
+    @contextlib.contextmanager
+    def connect(self):
+        """One short-lived connection per unit of work: commits on success, rolls back on error, always
+        closes. ponytail: a connection per call, cheap for SQLite; pool them if a profile says so."""
+        con = sqlite3.connect(self.path, timeout=10)
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys = ON")
+        try:
+            with con:
+                yield con
+        finally:
+            con.close()
+
+    def migrate(self) -> Database:
+        with self.connect() as con:
+            con.execute("PRAGMA journal_mode = WAL")  # readers do not block the writer
+            con.executescript(SCHEMA.read_text())
+        Path(self.path).chmod(0o600)
+        return self
+
+    def tables(self) -> list[str]:
+        with self.connect() as con:
+            return [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")]

@@ -679,10 +679,19 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 
 - [x] F0 Repository skeleton: folders and package markers, MIT licence, README, `.gitignore`
       (`data/` and `.env` ignored).
-- [ ] F1 `app.py` and the `JobSeeker` composition root, `Database` and the repositories,
+- [x] F1 `app.py` and the `JobSeeker` composition root, `Database` and the repositories,
       `.env.sample` with placeholders, SQLite schema (see
       [E-R](../../UML/code/E-R.puml)), `data/` created at first start, localhost-only binding and
       request token (contract 7).
+      Done 2026-12-04: `app.py` (with a few-line `.env` reader), `src/job_seeker.py`,
+      `src/database/` (`schema.sql` from the E-R diagram with checks on every enumerated value,
+      `Database`, `Paths`, `SettingsRepository`), Flask 3.1.3. `data/` is created private (700,
+      the database 600). Every request needs the app's own Host; every request that is not a read
+      needs the per-install token (`X-Job-Seeker-Token`, made once, kept in the `setting` table);
+      GET routes never change state. Tests in `tests/test_job_seeker.py`, including one that keeps
+      the schema and the E-R diagram in step. The other repositories arrive with their domain
+      classes (profile F6, jobs D4, runs F3, applications A, mail M) rather than as empty shells.
+      E-R gained `setting`, `mail_config.judge_instructions_json` and the mail cursor's anchor.
 - [ ] F2 `agent/LLM`: engine detection, models, efforts, per-role choice.
 - [ ] F3 `agent/harness`: run, stream, log, timeout, cancel, daily budget; role table; output
       validation.
