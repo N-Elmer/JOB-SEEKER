@@ -76,9 +76,10 @@ CREATE TABLE IF NOT EXISTS tailoring (
     id INTEGER PRIMARY KEY,
     job_id INTEGER NOT NULL REFERENCES job(id),
     cv_docx TEXT, cv_pdf TEXT, letter_docx TEXT, letter_pdf TEXT,
-    diff_json TEXT, honesty_flags_json TEXT,
+    diff_json TEXT, honesty_flags_json TEXT, fit_json TEXT, note TEXT,
     content_hash TEXT NOT NULL,
-    run_id INTEGER REFERENCES run(id)
+    run_id INTEGER REFERENCES run(id),
+    created_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS approval (

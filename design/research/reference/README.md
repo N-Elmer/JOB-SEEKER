@@ -250,6 +250,14 @@ CV.
   way. The fit check looks for each untouched paragraph's first 40 characters (12 at least) in
   both PDFs' pages: on a later page in the tailored one means it was pushed. Four renders and one
   PDF import take about 23 s warm.
+- T2 (2026-12-05), the honesty check on real answers: a plural-only word match flagged
+  "mentoring" against the CV's "mentored"; one common ending (ing, ed, es, s, then a final e)
+  is now dropped before comparing, but a title or degree word must be in the CV as written
+  ("leading" does not allow "Lead"). Irregular forms ("build" for "built") still flag. On a cover
+  letter, the plain words of the job flagged 23 times on an honest letter (a letter speaks of the
+  job), so the letter is checked for numbers, titles, names and terms only, knowing the job's
+  title, company and location. A letter's page header must not say "Curriculum vitae": header and
+  footer lines that are not the user's name or contacts are emptied.
 
 ## Thunderbird mail files (S5)
 

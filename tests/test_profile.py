@@ -156,7 +156,7 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(self.client.post("/api/profile", base_url=URL, json=good).status_code, 403)
 
     def test_engine_per_role(self):
-        self.assertEqual(self.get("/api/settings").json["roles"], {"discover": None, "match": None, "profile": None, "suggest": None})
+        self.assertEqual(self.get("/api/settings").json["roles"], {"discover": None, "match": None, "profile": None, "suggest": None, "tailor": None})
         self.assertEqual(self.post("/api/settings/engine", {"role": "profile", "engine": "claude", "model": "opus"}).status_code, 200)
         self.assertEqual(self.get("/api/settings").json["roles"]["profile"]["model"], "opus")
         self.assertEqual(self.seeker.engines.choice("profile").model, "opus")

@@ -57,6 +57,26 @@ class Match:
 
 
 @dataclass
+class Tailoring:
+    """The tailor role's work for one job (T2) and what the code found in it. The files (cv.docx,
+    cv.pdf, letter.docx, letter.pdf) are in `folder`; `content_hash` covers both Word files, so an
+    approval (T4) is void once either changes."""
+    job_id: int
+    folder: str
+    edits: list[dict] = field(default_factory=list)  # [{"id", "before", "after", "why"}]
+    order: list[list[str]] = field(default_factory=list)  # bullets put in a new order
+    letter: list[str] = field(default_factory=list)  # the letter's paragraphs as written
+    flags: list[dict] = field(default_factory=list)  # honesty: [{"id", "term", "kind"}]; block approval
+    fit: list[str] = field(default_factory=list)  # what no longer fits its page
+    skipped: list[str] = field(default_factory=list)  # edits the code refused, and why
+    note: str = ""
+    content_hash: str = ""
+    run_id: int | None = None
+    created_at: str = field(default_factory=lambda: now())
+    id: int | None = None
+
+
+@dataclass
 class Job:
     url: str
     title: str
@@ -95,6 +115,17 @@ class Job:
         if self.state != "discovered":
             raise ValueError(f"a {self.state} job cannot be scored")
         self.state = "scored" if match.score >= min_score else "archived"
+
+    def tailoring(self) -> None:
+        """The tailor role has answered; the code's checks (fit, honesty) are still to come."""
+        if self.state != "scored":
+            raise ValueError(f"a {self.state} job cannot be tailored")
+        self.state = "tailored"
+
+    def ready_for_review(self) -> None:
+        if self.state != "tailored":
+            raise ValueError(f"a {self.state} job is not tailored")
+        self.state = "ready_for_review"
 
     def filter_out(self, reason: str, duplicate_of: int | None = None) -> None:
         if self.state != "discovered":

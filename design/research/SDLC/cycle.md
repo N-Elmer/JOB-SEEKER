@@ -112,4 +112,10 @@ Phase 3, T1 (`CvDocument`). T1 done: `CvDocument` (edits by paragraph id that ke
 formatting, reorder, tracked changes accepted, text boxes edited, saved only as a copy, the fit
 check from both PDFs) and `HonestyCheck` (new numbers, titles and degrees, names and terms, and
 words taken from the job, flagged); rendered with LibreOffice, a CV that came as a PDF included.
-94 tests (13 live; the user's own Word CV is a local-only check). Next: T2 (tailor role).
+94 tests (13 live; the user's own Word CV is a local-only check). Next: T2 (tailor role). The
+check on the user's own Word CV passed (counts only). T2 done: the tailor role (CV edits, bullet
+orders, letter), applied by the code with every refused edit shown, the letter made in the CV's
+style, both rendered, fit checked with one "too long" retry, and honesty checked; the 2 best new
+matches tailored each round; the Inbox shows the files and flags. Checked live on both CLIs with a
+planted instruction and a gap (both honest), and end to end on a real posting. 98 tests (14 live).
+Next: T3 (review page).

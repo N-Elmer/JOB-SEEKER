@@ -10,15 +10,23 @@ Bullets are reordered by moving sibling paragraphs. Tracked changes are accepted
 opened (in memory), so what is edited is what the user sees with changes accepted.
 
 The fit check compares the tailored PDF with the original: more pages, or an untouched paragraph
-pushed to a later page, means the edit is too long."""
+pushed to a later page, means the edit is too long.
+
+A cover letter (T2) is made from a copy of the CV: its letterhead (the name and contact lines at
+the top), page size, margins, and the name and contact lines of its headers and footers stay; the rest gives way to the letter's
+paragraphs, each made like the CV's usual body paragraph, so the letter is in the CV's style."""
 
 from __future__ import annotations
 
+import copy
 import difflib
+from collections import Counter
 from pathlib import Path
+from typing import Callable
 
 from docx import Document
 from docx.oxml.ns import qn
+from lxml import etree
 
 W_P, W_R, W_T, W_TAB, W_BR = (qn(t) for t in ("w:p", "w:r", "w:t", "w:tab", "w:br"))
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
@@ -32,6 +40,10 @@ DROP = {qn(f"w:{t}") for t in ("del", "moveFrom", "rPrChange", "pPrChange", "sec
                                "moveFromRangeStart", "moveFromRangeEnd", "moveToRangeStart", "moveToRangeEnd")}
 KEY_CHARS = 40  # what of a paragraph's start the fit check looks for on the pages
 MIN_KEY = 12  # shorter paragraphs ("Python", a date) appear in too many places to place them
+# ponytail: the letterhead is among the CV's first 6 blocks with text, each shorter than 400
+# characters (a CV laid out as one big two-column table keeps no table); tune on real CVs
+LETTERHEAD, LETTERHEAD_CHARS = 6, 400
+BODY_CHARS = 60  # a paragraph this long is body text: the letter's paragraphs are made like it
 
 
 def _run_text(r) -> str:
@@ -107,6 +119,70 @@ class CvDocument:
                 out.append({"id": pid, "text": text.strip()})
         return out
 
+    def list_items(self) -> set[str]:
+        """Ids of list paragraphs (bullets), numbered by themselves or by a list style; only items of one
+        list, side by side, can be reordered."""
+        out = set()
+        for pid, p in self._paras.items():
+            ppr = p.find(qn("w:pPr"))
+            style = ppr.find(qn("w:pStyle")) if ppr is not None else None
+            if ppr is not None and (ppr.find(qn("w:numPr")) is not None or
+                                    (style is not None and "list" in style.get(qn("w:val"), "").casefold())):
+                out.add(pid)
+        return out
+
+    def make_letter(self, paragraphs: list[str], personal: Callable[[str], bool]) -> None:
+        """Turn this copy of the CV into a letter: the letterhead (the first blocks, up to the last one
+        that holds the user's name or contact details), then `paragraphs` ("" for a blank line)."""
+        body = self.doc.element.body
+        blocks = [e for e in body if e.tag != qn("w:sectPr")]
+        top = [e for e in blocks if any(c.isalnum() for c in "".join(_run_text(r) for r in e.iter(W_R)))][:LETTERHEAD]
+        heads = [e for e in top if len(t := "".join(_run_text(r) for r in e.iter(W_R))) < LETTERHEAD_CHARS and personal(t)]
+        rest = blocks[blocks.index(heads[-1]) + 1:] if heads else blocks
+        model = self._body_model(rest)
+        for e in rest:
+            body.remove(e)
+        sect = body.find(qn("w:sectPr"))
+        for text in paragraphs:
+            p = copy.deepcopy(model)
+            _set_run_text(p.find(W_R), text)
+            if sect is not None:
+                sect.addprevious(p)
+            else:
+                body.append(p)
+        for _, root in self.parts[1:]:  # headers and footers keep the user's name and contacts only ("Curriculum vitae" goes)
+            for p in root.iter(W_P):
+                runs = _text_runs(p)
+                if not personal("".join(_run_text(r) for r in runs)):
+                    for r in runs:
+                        _set_run_text(r, "")
+        self._paras = self._elements()
+        self.touched = set(self._paras)
+
+    @staticmethod
+    def _body_model(blocks) -> object:
+        """An empty copy of the CV's usual body paragraph: the most common paragraph settings among
+        top-level paragraphs that are not list items and hold some text, with its first run's formatting."""
+        counts, first = Counter(), {}
+        for p in (e for e in blocks if e.tag == W_P):
+            ppr = p.find(qn("w:pPr"))
+            if (ppr is not None and ppr.find(qn("w:numPr")) is not None) or \
+                    len("".join(_run_text(r) for r in _text_runs(p))) < BODY_CHARS:
+                continue
+            key = etree.tostring(ppr) if ppr is not None else b""
+            counts[key] += 1
+            first.setdefault(key, p)
+        if not counts:
+            p = etree.Element(W_P)
+            p.append(etree.Element(W_R))
+            return p
+        model = copy.deepcopy(first[counts.most_common(1)[0][0]])
+        run = copy.deepcopy(_text_runs(model)[0])
+        for child in [c for c in model if c.tag != qn("w:pPr")]:
+            model.remove(child)
+        model.append(run)
+        return model
+
     def _para(self, pid: str):
         if pid not in self._paras:
             raise ValueError(f"the CV has no paragraph {pid}")
@@ -143,12 +219,14 @@ class CvDocument:
         self.touched.update([pid, *(i for i, e in self._paras.items() if e in holders)])
 
     def reorder(self, ids: list[str]) -> None:
-        """Put sibling paragraphs (one job's bullets) in the given order, in the same slots."""
+        """Put one list's items (one job's bullets) in the given order, in the same slots. Only list
+        items side by side: a bullet never moves under another heading or job."""
         els = [self._para(i) for i in ids]
         parent = els[0].getparent()
-        if len(set(ids)) != len(ids) or any(e.getparent() is not parent for e in els):
-            raise ValueError("only distinct paragraphs side by side (one list's items) can be reordered")
-        slots = sorted(parent.index(e) for e in els)
+        slots = sorted(parent.index(e) for e in els) if all(e.getparent() is parent for e in els) else []
+        if len(set(ids)) != len(ids) or len(ids) < 2 or not set(ids) <= self.list_items() \
+                or not slots or slots[-1] - slots[0] != len(slots) - 1:
+            raise ValueError("only items of one list, side by side, can be reordered")
         for e in els:
             parent.remove(e)
         for slot, e in zip(slots, els):

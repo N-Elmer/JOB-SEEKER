@@ -17,7 +17,8 @@ from lxml import etree
 
 from src.agent.tools.office import LibreOffice, pdf_pages
 from src.model.cv_document import CvDocument, _text_runs
-from src.model.honesty_check import HonestyCheck
+from src.model.honesty_check import HonestyCheck, _key
+from src.model.profile import EMAIL, Profile
 
 NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
       'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"')
@@ -141,6 +142,9 @@ class HonestyTest(unittest.TestCase):
         master = ["Skills: Python, Flask and PostgreSQL", "Backend developer, Example Corp, 2021 to 2024", *BULLETS]
         check = HonestyCheck(master, job="We need Terraform, Kubernetes and Go. You will maintain terraform modules.")
         flags = lambda text: [(f["term"], f["kind"]) for f in check.flags("b4", text)]  # noqa: E731
+        self.assertEqual([_key(w) for w in ("mentored", "mentoring", "services", "service", "processes", "process",
+                                            "matches", "shared", "share", "Go")],
+                         ["mentor", "mentor", "servic", "servic", "process", "process", "match", "shar", "shar", "go"])
         self.assertEqual(flags("Designed and built REST APIs in Python for invented customers."), [])  # rephrasing
         self.assertEqual(flags("Mentored three junior developers."), [("three", "number")])
         self.assertEqual(flags("Built APIs in Python and Kubernetes for 40 customers."),
@@ -148,9 +152,12 @@ class HonestyTest(unittest.TestCase):
         self.assertEqual(flags("Senior backend developer, Example Labs, 2019 to 2024"),  # a title, even first in line
                          [("Senior", "title or degree"), ("Labs", "name or term"), ("2019", "number")])
         self.assertEqual(flags("Holds a bachelor degree."), [("bachelor", "title or degree"), ("degree", "title or degree")])
-        self.assertEqual(flags("Maintained terraform scripts."), [("terraform", "from the job")])  # "scripts": plain
+        self.assertEqual(flags("Ran terraform scripts."), [("terraform", "from the job")])  # "scripts": plain
         self.assertEqual(flags("Ran PostgreSQL on AWS with C++ tools."), [("AWS", "name or term"), ("C++", "name or term")])
         self.assertEqual(flags("Ran PostgreSQL databases of 2 TB."), [])  # the master's own figures
+        self.assertEqual(flags("Mentoring two junior developers; ran services."), [])  # the CV's words, other endings
+        lead = HonestyCheck(["Leading the migration of invented services."])
+        self.assertEqual([f["term"] for f in lead.flags("b1", "Lead engineer of the migration.")], ["Lead"])
         self.assertEqual(check.check({"b1": "Skills: Python, Go", "b2": "Example Corp"}), [{"id": "b1", "term": "Go", "kind": "name or term"}])
 
 
@@ -222,6 +229,17 @@ class OwnCv(unittest.TestCase):
         print(f"pages {len(a)} and {len(b)}; fit problems: {len(problems)}; rendered in {time.monotonic() - t0:.1f} s; "
               f"compare {out}/original.pdf and edited.pdf")
         self.assertLessEqual(len(b), len(a))
+        # T2: a letter in the CV's style; the name is the CV's first line, as a rule (never printed)
+        email = next((m.group() for p in paras if (m := EMAIL.search(p["text"]))), None)
+        me = Profile(paras[0]["text"], email)
+        letter = CvDocument(src)
+        letter.make_letter(["5 December 2026", "", "Dear Hiring Team,", "", "Invented letter text. " * 25, "",
+                            "Invented closing line.", "", "Kind regards,", paras[0]["text"]], me.personal)
+        pages = pdf_pages(office.convert(letter.save(out / "letter.docx"), "pdf", out / "letter.pdf"))
+        lines = letter.paragraphs()
+        print(f"letter: {len(lines) - 7} letterhead lines kept, {len(pages)} page; compare {out}/letter.pdf")
+        self.assertEqual(len(pages), 1)
+        self.assertTrue(me.personal(lines[0]["text"]))
 
 
 if __name__ == "__main__":

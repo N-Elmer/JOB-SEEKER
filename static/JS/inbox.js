@@ -99,15 +99,58 @@ class InboxPage {
       return;
     }
     const jobs = data.jobs;
-    if (this.state === "scored" || this.state === "archived") jobs.sort((a, b) => b.match.score - a.match.score);
+    if (jobs.every((j) => j.match)) jobs.sort((a, b) => b.match.score - a.match.score);
+    this.tailoring = data.tailoring;
     for (const b of document.querySelectorAll(".tabs button")) {
       b.textContent = `${b.textContent.replace(/ \(\d+\)$/, "")} (${data.counts[b.dataset.state] || 0})`;
     }
     this.note(jobs.length ? "" : {
       scored: "No matches yet. Jobs found are scored a few at a time; Search now starts a round.",
+      ready_for_review: "No tailored CVs yet. The best matches are tailored after each search, or with Tailor CV and letter.",
       discovered: "No jobs waiting to be scored.", archived: "No jobs below your bar.",
       filtered_out: "No jobs filtered out."}[this.state]);
     document.getElementById("jobs").replaceChildren(...jobs.map((j) => this.card(j)));
+  }
+
+  tailorButton(j) {
+    const busy = this.tailoring && this.tailoring.job !== null;
+    const b = el("button", busy && this.tailoring.job === j.id ? "Tailoring…" : "Tailor CV and letter");
+    b.type = "button";
+    b.disabled = busy;
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try {
+        await this.api.post(`/api/jobs/${j.id}/tailor`);
+        this.note("The tailor agent is at work; the job moves to Ready for review when it is done.");
+      } catch (err) {
+        this.note(err.message);
+      }
+      this.loadJobs();
+    });
+    const last = this.tailoring && this.tailoring.last;
+    const row = el("div", "", "row");
+    row.append(b);
+    if (last && last.job === j.id && last.error) row.append(el("span", `Last try failed: ${last.error}`, "bad"));
+    return row;
+  }
+
+  // T2's results, short: the files, what blocks approval, what the code refused; the full review is T3
+  tailored(j) {
+    const t = j.tailoring;
+    const files = el("p");
+    const file = (name, text) => link(text, `/api/jobs/${j.id}/files/${name}`);
+    files.append("CV ", file("cv.pdf", "PDF"), " · ", file("cv.docx", "Word"), `, ${t.edits.length} paragraphs `
+                 + `rewritten${t.order.length ? ", bullets reordered" : ""}; letter `, file("letter.pdf", "PDF"),
+                 " · ", file("letter.docx", "Word"));
+    const out = [files];
+    if (t.note) out.push(el("p", t.note, "muted"));
+    if (t.flags.length) {
+      out.push(el("p", "New in the text, not in your CV (check each one):", "flag"),
+               list(t.flags.map((f) => `${f.term} (${f.kind}, ${f.id === "letter" ? "letter" : "CV"})`), "flag"));
+    }
+    if (t.fit.length) out.push(el("p", `Does not fit: ${t.fit.join("; ")}.`, "flag"));
+    if (t.skipped.length) out.push(el("p", `Left out: ${t.skipped.join("; ")}.`, "muted"));
+    return out;
   }
 
   card(j) {
@@ -125,6 +168,8 @@ class InboxPage {
       if (j.match.flags.length) li.append(list(j.match.flags.map((f) => `${f.kind}: ${f.why}`), "flag"));
     }
     if (j.filter_reason) li.append(el("p", `Filtered out: ${j.filter_reason}.`, "muted"));
+    if (j.state === "scored") li.append(this.tailorButton(j));
+    if (j.tailoring) li.append(...this.tailored(j));
     // contract 4: each job is credited to the source it came from, with a link to the job there
     const credit = el("p", "", "muted");
     if (j.source) {

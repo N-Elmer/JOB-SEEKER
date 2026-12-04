@@ -102,8 +102,11 @@ entity tailoring {
   letter_pdf
   diff_json
   honesty_flags_json
+  fit_json
+  note
   content_hash
   run_id
+  created_at
 }
 entity approval {
   *id

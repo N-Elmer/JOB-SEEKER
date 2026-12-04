@@ -75,8 +75,11 @@ allow. The Inbox shows your matches best first, each credited to the board it ca
 desktop notification tells you when new ones arrive (D6). Phase 2 is complete. Phase 3,
 tailoring: your Word CV can be edited by paragraph while every bold label, date and bullet keeps
 its formatting, turned into a PDF and checked to still fit its pages; an honesty check flags any
-number, title, name, skill or word from the job that your CV does not already say (T1). Next: the
-tailor agent (T2).
+number, title, name, skill or word from the job that your CV does not already say (T1). For your
+best matches the tailor agent then rewrites a few lines of your CV for the job, puts the most
+relevant bullets first and writes a cover letter in your CV's own style; anything it may not
+change (your name, your contact details, a bullet under another job) is left as it was, and the
+Inbox shows both PDFs with every flag to check (T2). Next: the review page (T3).
 
 ## Requirements
 

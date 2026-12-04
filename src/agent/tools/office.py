@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
+import threading
 import uuid
 from pathlib import Path
 
@@ -24,6 +25,7 @@ class LibreOffice:
         self.timeout = timeout
         snap = bool(self.binary) and self.binary.startswith("/snap/")
         self.root = Path.home() / "snap/libreoffice/common/job-seeker" if snap else Path(tempfile.gettempdir()) / "job-seeker-office"
+        self._lock = threading.Lock()  # one conversion at a time: they share LibreOffice's profile
 
     def convert(self, src: Path, to: str, dest: Path, infilter: str | None = None) -> Path:
         """`src` converted to the format `to` ("docx:MS Word 2007 XML", "pdf"), written to `dest`."""
@@ -37,7 +39,8 @@ class LibreOffice:
                     *([f"--infilter={infilter}"] if infilter else []), "--convert-to", to,
                     "--outdir", str(work / "out"), str(work / f"in{src.suffix}")]
             try:
-                done = subprocess.run(argv, capture_output=True, text=True, timeout=self.timeout, stdin=subprocess.DEVNULL)
+                with self._lock:
+                    done = subprocess.run(argv, capture_output=True, text=True, timeout=self.timeout, stdin=subprocess.DEVNULL)
             except subprocess.TimeoutExpired as e:
                 raise OfficeError(f"LibreOffice took longer than {self.timeout:.0f} s") from e
             made = list((work / "out").iterdir())

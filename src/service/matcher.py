@@ -6,7 +6,6 @@ One batch runs at a time; the scheduler (D6) starts the next."""
 
 from __future__ import annotations
 
-import re
 import threading
 from datetime import date
 
@@ -20,7 +19,6 @@ from src.model.run import Run
 BATCH = 8  # ponytail: jobs per run, to spare quota; fewer if a CLI's answers get thin
 DESCRIPTION = 2500  # characters of each job's description in the prompt
 MIN_SCORE = 60  # the bar when no search sets one
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 class MatchError(ValueError):
@@ -44,14 +42,7 @@ class Matcher:
     def cv(self) -> str:
         """The CV's paragraphs, without the ones that hold the user's name, email, phone or links."""
         p = self.profiles.profile()
-        phone = re.sub(r"\D", "", p.phone or "")
-        private = [x.casefold() for x in (p.name, p.email, *p.links) if x and x.strip()]
-
-        def personal(text: str) -> bool:
-            t = text.casefold()
-            return bool(EMAIL.search(text)) or any(x in t for x in private) or (len(phone) >= 7 and phone in re.sub(r"\D", "", text))
-
-        return "\n".join(f"[{x['id']}] {x['text']}" for x in self.profiles.cv()["paragraphs"] if not personal(x["text"]))
+        return "\n".join(f"[{x['id']}] {x['text']}" for x in self.profiles.cv()["paragraphs"] if not p.personal(x["text"]))
 
     def start(self, background: bool = False) -> int:
         """Score the next batch; returns the run id."""

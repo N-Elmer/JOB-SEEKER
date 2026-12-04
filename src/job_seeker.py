@@ -47,6 +47,7 @@ from src.service.autostart import ICON, Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import MAX_CV_BYTES, Onboarding
 from src.service.scheduler import Scheduler
+from src.service.tailor import Tailor
 from src.service.tray import DesktopNotifier, Tray, claim_name, session_bus
 from src.service.intake import JobIntake
 from src.service.matcher import Matcher
@@ -73,7 +74,8 @@ class JobSeeker:
         self.harness = Harness(self.engines, RoleRegistry(), RunRepository(self.db), self.settings, self.paths,
                                listener=self.hub.publish)
         self.profiles = ProfileRepository(self.db)
-        self.onboarding = Onboarding(self.harness, self.profiles, self.settings, self.paths, LibreOffice())
+        self.office = LibreOffice()
+        self.onboarding = Onboarding(self.harness, self.profiles, self.settings, self.paths, self.office)
         self.ollama = OllamaClient(device=lambda: self.settings.preference("local_ai_device"))
         self.vectors = VectorStore(self.db, self.ollama, lambda: self.settings.preference("embedding_model"))
         self.jobs = JobRepository(self.db)
@@ -86,9 +88,10 @@ class JobSeeker:
         self.watchlist = Watchlist(CompanyRepository(self.db), CareersFinder(self.fetcher, self.sources), self.sources,
                                    self.source_register, self.harness, self.profiles, self.settings, self.intake)
         self.matcher = Matcher(self.harness, self.jobs, self.profiles)
+        self.tailor = Tailor(self.harness, self.jobs, self.profiles, self.office, self.paths)
         self._notifier: DesktopNotifier | None = None
         self.scheduler = Scheduler(self.sources, self.source_register, self.watchlist, self.intake, self.matcher,
-                                   self.harness, self.profiles, self.settings, self._notify, self._settings_changed)
+                                   self.tailor, self.harness, self.profiles, self.settings, self._notify, self._settings_changed)
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
@@ -100,7 +103,7 @@ class JobSeeker:
         app.before_request(self._guard)
         app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding, self.ollama,
                                             self.source_register, self.watchlist, self.jobs, self.matcher,
-                                            self.scheduler, self._settings_changed).blueprint)
+                                            self.tailor, self.scheduler, self._settings_changed).blueprint)
         app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(CompaniesController(self.token).blueprint)

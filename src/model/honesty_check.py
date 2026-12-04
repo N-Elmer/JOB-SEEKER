@@ -10,7 +10,8 @@ looked at, and flagged when it is:
 
 A plain new word that is none of these ("designed" for "built") is rephrasing and passes. A flagged
 change blocks approval until the user accepts or removes it (T3). Words are compared without case
-and without a plural "s"."""
+and without a common ending ("mentoring" is the CV's "mentored"); a title or degree word only as
+it is ("leading" in the CV does not allow "Lead")."""
 
 from __future__ import annotations
 
@@ -31,8 +32,16 @@ SENTENCE_START = re.compile(r"(^|[.!?:;•\n(]|\s-)\s*$")  # what may come befor
 
 
 def _key(word: str) -> str:
+    """The word without case and without one common ending. ponytail: no irregular forms ("built" is not
+    "build"), which only adds flags; a real stemmer if they become noise."""
     w = word.casefold()
-    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+    if len(w) > 4 and not w.endswith("ss"):
+        for end in ("ing", "ed", "es", "s"):
+            if w.endswith(end) and (end != "es" or w[-3] in "sxz" or w.endswith(("ches", "shes"))):
+                w = w[:-len(end)]
+                break
+        return w[:-1] if w.endswith("e") else w  # "service" and "services" alike
+    return w
 
 
 def _words(text: str):
@@ -43,7 +52,8 @@ def _words(text: str):
 class HonestyCheck:
     def __init__(self, master: list[str], job: str = ""):
         """`master`: the master CV's paragraph texts; `job`: the posting the edit is for."""
-        self.known = {_key(w) for text in master for w, _ in _words(text)}
+        self.exact = {w.casefold() for text in master for w, _ in _words(text)} | {"i"}  # "I" names no one
+        self.known = {_key(w) for w in self.exact}
         self.job = {_key(w) for w, _ in _words(job)} - PLAIN
 
     def flags(self, pid: str, text: str) -> list[dict]:
@@ -51,7 +61,8 @@ class HonestyCheck:
         out, seen = [], set()
         for word, start in _words(text):
             k = _key(word)
-            if not word or k in self.known or k in seen:
+            if not word or k in seen or word.casefold() in self.exact or \
+                    (k in self.known and word.casefold() not in RANKS):
                 continue
             kind = self._kind(word, k, text[:start])
             if kind:
@@ -63,9 +74,10 @@ class HonestyCheck:
         return [f for pid, text in edits.items() for f in self.flags(pid, text)]
 
     def _kind(self, word: str, key: str, before: str) -> str | None:
-        if any(c.isdigit() for c in word) or key in NUMBERS:
+        plain = word.casefold().removesuffix("s")  # the lists hold whole words: "three", "degree(s)"
+        if any(c.isdigit() for c in word) or plain in NUMBERS or word.casefold() in NUMBERS:
             return "number"
-        if key in RANKS:
+        if plain in RANKS or word.casefold() in RANKS:
             return "title or degree"
         if (len(word) > 1 and word.isupper()) or any(c in "+#." for c in word) or any(c.isupper() for c in word[1:]) \
                 or (word[0].isupper() and not SENTENCE_START.search(before)):

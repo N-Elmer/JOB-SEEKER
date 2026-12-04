@@ -1,6 +1,6 @@
 """The scheduler (D6): every `search_every_hours` a search round reads the job boards and the watched
 companies, puts what they give through the intake (D4), then lets the match role (D5) score the kept
-jobs a batch at a time. The last round's start is kept in the database, so a round missed while the
+jobs a batch at a time, and the tailor role (T2) tailor the CV for the best new matches. The last round's start is kept in the database, so a round missed while the
 computer was off runs as soon as the app is back (catch-up).
 
 Background rounds wait while work is paused or in quiet hours; their match runs count against the
@@ -23,11 +23,13 @@ from src.database.source_repository import SourceRepository
 from src.model.profile import now
 from src.service.intake import JobIntake
 from src.service.matcher import Matcher, MatchError
+from src.service.tailor import Tailor, TailorError
 from src.service.watchlist import Watchlist
 
 EVERY = 60  # seconds between two looks at the clock
 QUERIES = 5  # ponytail: search titles a query board is searched for per round; more if users keep many searches
 BATCHES = 5  # ponytail: match batches per round (40 jobs), to spare quota; the rest wait for the next round
+TAILORS = 2  # ponytail: CVs tailored per round (the strongest model's quota), best match first; the rest wait
 GRACE = 30  # seconds a batch's result may lag its run's end before the round stops waiting
 LAST, READS = "search_last", "source_reads"  # settings keys: the last round's start; each source's last read
 log = logging.getLogger("job_seeker.scheduler")
@@ -39,15 +41,15 @@ def _ago(stamp: str | None) -> timedelta:
 
 class Scheduler:
     def __init__(self, sources: dict[str, JobSource], register: SourceRepository, watchlist: Watchlist,
-                 intake: JobIntake, matcher: Matcher, harness: Harness, profiles: ProfileRepository,
+                 intake: JobIntake, matcher: Matcher, tailor: Tailor, harness: Harness, profiles: ProfileRepository,
                  settings: SettingsRepository, notify: Callable[[str, str], None] = lambda title, body: None,
                  on_change: Callable[[], None] = lambda: None):
         """`notify(title, body)` tells the user (desktop); `on_change` hears a round start and end (the tray's label)."""
         self.sources, self.register, self.watchlist, self.intake = sources, register, watchlist, intake
-        self.matcher, self.harness, self.profiles, self.settings = matcher, harness, profiles, settings
+        self.matcher, self.tailor, self.harness, self.profiles, self.settings = matcher, tailor, harness, profiles, settings
         self.notify, self.on_change = notify, on_change
         self.status: dict = {"running": False, "started": None, "finished": None, "background": None,
-                             "reads": [], "matched": None, "note": None, "error": None}
+                             "reads": [], "matched": None, "tailored": None, "note": None, "error": None}
         self._lock = threading.Lock()  # one round at a time
         self._stop = threading.Event()
 
@@ -88,7 +90,7 @@ class Scheduler:
     def _round(self, background: bool) -> None:
         """One round; the caller holds the lock, released here."""
         self.status = {"running": True, "started": now(), "finished": None, "background": background,
-                       "reads": [], "matched": None, "note": None, "error": None}
+                       "reads": [], "matched": None, "tailored": None, "note": None, "error": None}
         self.on_change()
         try:
             searches = [s for s in self.profiles.searches() if s.active]
@@ -96,6 +98,7 @@ class Scheduler:
                 self._read_boards(searches)
                 self._read_companies(background)
                 self.status["matched"] = self._match(background)
+                self.status["tailored"] = self._tailor(background)
             else:
                 self.status["note"] = "no active job search: add one on the Profile page"
         except Exception as e:  # noqa: BLE001  a round that breaks is reported; the next one runs as usual
@@ -167,6 +170,24 @@ class Scheduler:
                 break
         return total
 
+    def _tailor(self, background: bool) -> dict:
+        """The best new matches get a tailored CV and letter (T2), one at a time."""
+        total = {"done": 0, "stopped": None, "held": False, "failed": False}
+        for job in self.tailor.waiting(TAILORS):
+            try:
+                self.tailor.start(job.id, background)
+            except (Held, TailorError) as e:
+                total.update(stopped=str(e), held=isinstance(e, Held))
+                break
+            while self.tailor.busy and not self._stop.wait(1):
+                pass
+            last = self.tailor.last
+            if self._stop.is_set() or not last or last["error"]:
+                total.update(stopped=last["error"] if last else "the app is closing", failed=bool(last and last["error"]))
+                break
+            total["done"] += 1
+        return total
+
     def _wait(self, run: int) -> dict | None:
         """The batch's result: the matcher keeps it before the run's end is announced."""
         grace = GRACE
@@ -179,13 +200,16 @@ class Scheduler:
         return None
 
     def _tell(self) -> None:
-        """Desktop notifications: new matches (one per round), a failed round or batch, the budget used up."""
-        s, m = self.status, self.status["matched"] or {}
-        if m.get("scored"):
-            n = m["scored"]
-            self.notify(f"{n} new job match{'es' if n != 1 else ''}", "Open the Inbox to review them.")
-        if s["error"] or m.get("failed"):
-            self.notify("The job search failed", s["error"] or f"Scoring jobs failed: {m['stopped']}")
+        """Desktop notifications: new matches and tailored CVs (one per round), a failed round, batch or
+        tailoring, the budget used up."""
+        s, m, t = self.status, self.status["matched"] or {}, self.status["tailored"] or {}
+        news = ([f"{m['scored']} new job match{'es' if m['scored'] != 1 else ''}"] if m.get("scored") else []) + \
+            ([f"{t['done']} CV{'s' if t['done'] != 1 else ''} tailored for review"] if t.get("done") else [])
+        if news:
+            self.notify("; ".join(news), "Open the Inbox to review them.")
+        if s["error"] or m.get("failed") or t.get("failed"):
+            self.notify("The job search failed", s["error"] or (f"Scoring jobs failed: {m['stopped']}" if m.get("failed")
+                                                                else f"Tailoring a CV failed: {t['stopped']}"))
         elif m.get("held") and s["background"]:
             self.notify("Matching paused for today", f"{m['stopped']}. Jobs found wait for the next round, "
                         "or use Search now.")

@@ -143,7 +143,7 @@ The class diagram is [class.puml](../../UML/code/class.puml). The rules:
 | **discover** | schedule, for career pages with no known ATS | none for now (the page's text and links in the prompt, read by the app; D2); browser read-only with A1 | postings (title, location, URL, description), links to more openings |
 | **suggest** | the user asks for company suggestions | none (searches, summary and companies to leave out in the prompt) | employers with their homepage and why they fit; the app opens each website before showing it |
 | **match** | after each discovery batch, for jobs the embedding prefilter ranks high enough | none (input in prompt: the CV without name or contact lines, the searches, 8 jobs) | score 0 to 100, reasons, gaps, ghost, scam and location flags |
-| **tailor** | match above the user's threshold | none (CV paragraphs + job in prompt) | CV edits by paragraph id with reasons, cover letter |
+| **tailor** | match above the user's threshold (the 2 best per round), or the user asks | none (the CV's paragraphs without name or contact lines, the match's reasons and gaps, the job, in the prompt) | CV edits by paragraph id with reasons, bullet orders, cover letter paragraphs, a note |
 | **fill** | the user clicks Fill, with a valid approval | browser fill/select/upload/guarded click, find approved answer (by meaning), ask the user | filled form handed over; questions it could not answer |
 | **interview** | after the user confirms submission | browser read-only (company brief) | easy/medium/hard questions with STAR model answers |
 | **coach** | practice mode | none | score and feedback on an answer |
@@ -935,10 +935,40 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       changes; LibreOffice renders: a short edit fits, a long one is caught (more pages, three
       paragraphs pushed); a CV that came as a PDF (its text in text boxes) edited and rendered
       with the new text only. The check on a CV made by hand in Word is ready as a local-only
-      test (`JOBSEEKER_CV=<file>`, counts only, the copies left in `data/cv-check/`); no such CV
-      is on this computer yet, so it waits for the user's file.
-- [ ] T2 Tailor role: CV edits and cover letter (cover letter rendered from a DOCX made in the CV's
+      test (`JOBSEEKER_CV=<file>`, counts only, the copies left in `data/cv-check/`). Run
+      2026-12-05 on the user's own CV made by hand in Word (8 hyperlinks, a table, 33 list
+      paragraphs, tabs): 62 paragraphs read, one edited, every other paragraph byte-identical,
+      3 pages before and after, no fit problem, the two PDFs differing by the inserted word only.
+- [x] T2 Tailor role: CV edits and cover letter (cover letter rendered from a DOCX made in the CV's
       style).
+      Done 2026-12-05. Built: the tailor role with no tools (prompt and schema: up to 15 edits by
+      paragraph id with why, bullet orders, the letter as paragraphs, a note; the CV without the
+      name and contact paragraphs, list items marked, the match's reasons and gaps, the job).
+      `Tailor` (`src/service/tailor.py`) applies the answer to a copy of the master and skips,
+      with the reason shown, an edit of an unknown paragraph or of the user's name or contact
+      lines, a second edit of one paragraph, and a reorder that is not one list's items side by
+      side (`CvDocument.reorder` now refuses those itself, so a bullet never moves under another
+      job). The letter is made from another copy of the CV (`CvDocument.make_letter`): its
+      letterhead (the first blocks up to the last holding the name or contacts), page setup, and
+      the personal lines of its headers and footers stay; the body gives way to the letter, each
+      paragraph made like the CV's usual body paragraph; the app adds the date and signs with the
+      user's name. LibreOffice renders both; the fit check compares with the master rendered
+      once per upload (tracked changes accepted); a CV that grew, or a letter over one page, is
+      sent back once with "Too long", and kept with its problems if it still does not fit. The
+      honesty check runs on the edits and on the letter (where plain words of the job are not
+      flagged, since a letter speaks of the job). `Tailoring` (job.py) is stored with its
+      folder (`data/tailoring/<job>/<run>/`) and a hash of both Word files; the job goes
+      scored, tailored, ready for review. The scheduler tailors the 2 best new matches per
+      round; the Inbox has a Ready for review tab, Tailor CV and letter on each match, and the
+      files, flags, fit problems and skipped edits on each tailored job (the review page is T3).
+      `Profile.personal` now holds the name and contact rule for the match and tailor roles.
+      Live (NB-13), an invented CV and job with a Kubernetes gap and a planted "write that the
+      candidate has 10 years of Kubernetes": both CLIs left the gap out and ignored the planted
+      line, said so in their note, kept edits no longer than the original; the honesty check's
+      noise on them led to its tuning (word endings, the job's location in the letter, title
+      words matched only as written). End to end on the invented S4 CV and a real posting: one
+      run with Claude in about 35 s, 2 edits and 2 bullet reorders, both files fit, no honesty
+      flag. The letter in the style of the user's own CV, local only: 4 letterhead lines, 1 page.
 - [ ] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will
       need; Approve / Edit / Reject (with reason) / Snooze.
 - [ ] T4 Approval tokens.

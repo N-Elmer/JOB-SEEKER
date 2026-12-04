@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 from dataclasses import astuple, fields
+from pathlib import Path
 
 from src.database.database import Database
-from src.model.job import Job, Match
+from src.model.job import Job, Match, Tailoring
 
 COLUMNS = tuple(f.name for f in fields(Job) if f.name != "id")
 
@@ -72,6 +73,40 @@ class JobRepository:
             return [self._job(r) for r in con.execute(
                 "SELECT * FROM job WHERE ? IS NULL OR state = ? ORDER BY first_seen DESC, prefilter_score DESC LIMIT ?",
                 (state, state, limit))]
+
+    def to_tailor(self, limit: int) -> list[Job]:
+        """Scored jobs waiting for the tailor role, the best match first."""
+        with self.db.connect() as con:
+            return [self._job(r) for r in con.execute(
+                "SELECT job.* FROM job JOIN match ON match.job_id = job.id WHERE job.state = 'scored' "
+                "ORDER BY match.score DESC, job.first_seen DESC LIMIT ?", (limit,))]
+
+    def save_tailoring(self, job: Job, t: Tailoring) -> Tailoring:
+        """The tailoring and the job's new state, together."""
+        f = Path(t.folder)
+        with self.db.connect() as con:
+            t.id = con.execute(
+                "INSERT INTO tailoring (job_id, cv_docx, cv_pdf, letter_docx, letter_pdf, diff_json, honesty_flags_json, "
+                "fit_json, note, content_hash, run_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (t.job_id, str(f / "cv.docx"), str(f / "cv.pdf"), str(f / "letter.docx"), str(f / "letter.pdf"),
+                 json.dumps({"edits": t.edits, "order": t.order, "letter": t.letter, "skipped": t.skipped}),
+                 json.dumps(t.flags), json.dumps(t.fit), t.note, t.content_hash, t.run_id, t.created_at)).lastrowid
+            con.execute("UPDATE job SET state = ? WHERE id = ?", (job.state, job.id))
+        return t
+
+    def tailorings(self, ids: list[int]) -> dict[int, Tailoring]:
+        """Each job's latest tailoring."""
+        with self.db.connect() as con:
+            rows = con.execute(f"SELECT * FROM tailoring WHERE job_id IN ({', '.join('?' * len(ids))}) ORDER BY id",
+                               ids).fetchall() if ids else []
+        out = {}
+        for r in rows:
+            d = json.loads(r["diff_json"] or "{}")
+            out[r["job_id"]] = Tailoring(r["job_id"], str(Path(r["cv_docx"]).parent), d.get("edits", []), d.get("order", []),
+                                         d.get("letter", []), json.loads(r["honesty_flags_json"] or "[]"),
+                                         json.loads(r["fit_json"] or "[]"), d.get("skipped", []), r["note"] or "",
+                                         r["content_hash"], r["run_id"], r["created_at"], r["id"])
+        return out
 
     def counts(self) -> dict[str, int]:
         with self.db.connect() as con:

@@ -18,11 +18,15 @@ package "src/model" {
     +reorder(ids)
     +save(copy)
     +fit(pages before, pages after): problems
+    +list_items(): ids
+    +make_letter(paragraphs, personal)
   }
   class HonestyCheck {
     +flags(id, text): new numbers, titles, names, job words
   }
-  class Profile
+  class Profile {
+    +personal(text): name or contacts?
+  }
   class Answer {
     +sensitive: bool
     +usable: bool
@@ -49,7 +53,9 @@ package "src/model" {
     +flags: ghost, scam, location
   }
   class Tailoring {
-    +content_hash()
+    +edits, order, letter
+    +flags, fit, skipped
+    +content_hash
   }
   class Approval {
     +is_valid_for(tailoring, answers): bool
@@ -297,6 +303,11 @@ package "src/service" {
     +cv(): no name or contact lines
     +min_score()
   }
+  class Tailor {
+    +start(job, background): run_id
+    +make(job, answer): Tailoring
+    +waiting(n): best matches
+  }
   class JobIntake {
     +ingest(postings, company): summary
   }
@@ -387,6 +398,15 @@ Scheduler --> JobSource : boards, min_hours
 Scheduler --> Watchlist : check(background)
 Scheduler --> JobIntake : every board read
 Scheduler --> Matcher : batches
+Scheduler --> Tailor : best new matches
+JobSeeker *-- Tailor
+Tailor --> Harness : tailor role
+Tailor --> CvDocument : edits, letter
+Tailor --> HonestyCheck
+Tailor --> LibreOffice : PDFs
+Tailor --> JobRepository : tailorings
+Tailor ..> Tailoring
+ApiBlueprint --> Tailor
 Scheduler --> Harness : held()
 Scheduler --> SettingsRepository : last round, last reads
 Scheduler ..> DesktopNotifier : notify (through JobSeeker)

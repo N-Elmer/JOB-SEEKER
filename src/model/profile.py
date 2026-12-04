@@ -13,6 +13,7 @@ SENSITIVE = ("work_authorisation", "visa_sponsorship", "salary_expectation", "no
 
 # job title words too common to say what a job is about
 COMMON = {"senior", "junior", "lead", "head", "principal", "staff", "intern", "the", "and", "for", "with", "remote"}
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 def now() -> str:
@@ -26,6 +27,14 @@ class Profile:
     phone: str | None = None
     links: list[str] = field(default_factory=list)
     summary: str | None = None
+
+    def personal(self, text: str) -> bool:
+        """Does a CV paragraph hold the user's name, an email, their phone or one of their links? Such
+        paragraphs never go to a cloud role (they need none of it) and are never edited."""
+        t, phone = text.casefold(), re.sub(r"\D", "", self.phone or "")
+        return bool(EMAIL.search(text)) or any(x.strip().casefold() in t for x in (self.name, self.email, *self.links)
+                                               if x and x.strip()) \
+            or (len(phone) >= 7 and phone in re.sub(r"\D", "", text))
 
 
 @dataclass

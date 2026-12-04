@@ -6,10 +6,11 @@ from __future__ import annotations
 import json
 import queue
 from dataclasses import asdict
+from pathlib import Path
 from typing import Callable
 
 import jsonschema
-from flask import Blueprint, Response, abort, jsonify, request
+from flask import Blueprint, Response, abort, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
 from src.agent.harness.harness import Harness
@@ -24,6 +25,7 @@ from src.service.event_hub import EventHub
 from src.service.onboarding import Onboarding, OnboardingError
 from src.service.matcher import Matcher, MatchError
 from src.service.scheduler import Scheduler
+from src.service.tailor import Tailor, TailorError
 from src.service.watchlist import Watchlist, WatchlistError
 
 KEEPALIVE = 15  # seconds between comments that keep an idle stream open
@@ -54,15 +56,16 @@ PROFILE = _obj({
         "answer": {**TEXT(2000), "minLength": 1}, "approved": {"type": "boolean"}})},
 })
 
+FILES = ("cv.pdf", "cv.docx", "letter.pdf", "letter.docx")  # a tailoring's files (T2)
 
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
                  ollama: OllamaClient, sources: SourceRepository, watchlist: Watchlist, jobs: JobRepository,
-                 matcher: Matcher, scheduler: Scheduler, on_change: Callable[[], None] = lambda: None):
+                 matcher: Matcher, tailor: Tailor, scheduler: Scheduler, on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
         self.onboarding, self.ollama, self.sources, self.watchlist, self.jobs = onboarding, ollama, sources, watchlist, jobs
-        self.matcher, self.scheduler = matcher, scheduler
+        self.matcher, self.tailor, self.scheduler = matcher, tailor, scheduler
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -87,6 +90,8 @@ class ApiBlueprint:
         bp.get("/companies/suggestions")(self.suggestions)
         bp.get("/jobs")(self.job_list)
         bp.post("/jobs/match")(self.match)
+        bp.post("/jobs/<int:job_id>/tailor")(self.tailor_job)
+        bp.get("/jobs/<int:job_id>/files/<name>")(self.job_file)
         bp.get("/search")(self.search_state)
         bp.post("/search")(self.search)
         bp.post("/companies/suggest")(self.suggest)
@@ -252,14 +257,29 @@ class ApiBlueprint:
     def job_list(self):
         """Stored jobs, newest first (?state=discovered|filtered_out|scored|..., ?limit=n up to 1000),
         each with its match when scored and its source's credit (contract 4), the count in each state,
-        and the matcher's state. The Inbox (D6) reads these."""
+        its latest tailoring (T2), and the matcher's and tailor's state. The Inbox (D6) reads these."""
         limit = min(max(request.args.get("limit", 200, type=int), 1), 1000)
         jobs = self.jobs.recent(request.args.get("state"), limit)
-        matches = self.jobs.matches([j.id for j in jobs])
+        matches, tailorings = self.jobs.matches([j.id for j in jobs]), self.jobs.tailorings([j.id for j in jobs])
         sources = {r["id"]: {k: r[k] for k in ("name", "label", "attribution", "terms_url")} for r in self.sources.all()}
-        return jsonify(counts=self.jobs.counts(), matching=self.matcher.state(),
+        tailored = {i: {k: v for k, v in asdict(t).items() if k != "folder"} for i, t in tailorings.items()}
+        return jsonify(counts=self.jobs.counts(), matching=self.matcher.state(), tailoring=self.tailor.state(),
                        jobs=[dict(asdict(j), match=asdict(matches[j.id]) if j.id in matches else None,
-                                  source=sources.get(j.source_id)) for j in jobs])
+                                  tailoring=tailored.get(j.id), source=sources.get(j.source_id)) for j in jobs])
+
+    def tailor_job(self, job_id: int):
+        """Tailor the CV and write a letter for a scored job (T2)."""
+        try:
+            return jsonify(run=self.tailor.start(job_id)), 202
+        except (TailorError, NoEngine) as e:
+            abort(409, str(e))
+
+    def job_file(self, job_id: int, name: str):
+        """The tailored CV or letter, as PDF (shown) or Word (downloaded)."""
+        t = self.jobs.tailorings([job_id]).get(job_id)
+        if t is None or name not in FILES:
+            abort(404)
+        return send_file(Path(t.folder) / name, as_attachment=name.endswith(".docx"))
 
     def search_state(self):
         return jsonify(self.scheduler.state())
