@@ -26,4 +26,5 @@ each page adds only its own layout in its own stylesheet.
   and the autostart entry's icon.
 
 Pages so far: [Console](../flow/README.md) (runs on the left; the chosen run's events on the
-right, readable or raw) and Settings (one column of panels).
+right, readable or raw), Settings and Profile (one column of panels; Profile's numbered panels are
+the onboarding steps, and its repeated rows, searches and answers, are separated by thin lines).

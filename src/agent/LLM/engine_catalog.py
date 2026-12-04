@@ -64,9 +64,15 @@ class EngineCatalog:
             raise NoEngine("Install and sign in to Claude Code or Codex")
         return Choice(other, None, None, fallback=True)  # the other CLI's own model and effort
 
-    def set_choice(self, role: str | None, engine: str, model: str | None = None, effort: str | None = None) -> None:
+    def set_choice(self, role: str | None, engine: str | None, model: str | None = None, effort: str | None = None) -> None:
         """Save a choice for one role, or for all roles (role None); a role's own choice still wins
-        over the one for all roles. Refuses what the engine does not offer."""
+        over the one for all roles; engine None drops a role's own choice. Refuses what the engine
+        does not offer."""
+        saved = self.settings.get(KEY, {})
+        if engine is None and role is not None:
+            saved.get("roles", {}).pop(role, None)
+            self.settings.set(KEY, saved)
+            return
         e = self.engines.get(engine)
         if e is None:
             raise ValueError(f"unknown engine {engine!r}")
@@ -74,7 +80,6 @@ class EngineCatalog:
             raise ValueError(f"{e.label} has no model {model!r}")
         if effort is not None and effort not in e.efforts_for(model):
             raise ValueError(f"{e.label} offers no effort {effort!r} for {model or 'its default model'}")
-        saved = self.settings.get(KEY, {})
         pick = {"engine": engine, "model": model, "effort": effort}
         if role is None:
             saved["all"] = pick

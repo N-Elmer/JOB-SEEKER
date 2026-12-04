@@ -17,6 +17,13 @@ export class ApiClient {
     }));
   }
 
+  async upload(path, field, file) {
+    const form = new FormData();
+    form.append(field, file);
+    return ApiClient.#json(await fetch(path, { method: "POST", headers: { "X-Job-Seeker-Token": this.token },
+                                               body: form }));
+  }
+
   static async #json(res) {
     if (res.ok) return res.json();
     const body = await res.json().catch(() => ({}));

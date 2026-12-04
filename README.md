@@ -55,7 +55,9 @@ itself is being built: so far it starts, keeps its database in `data/` and accep
 from its own pages (F1), finds your Claude Code and Codex with their models and effort levels
 (F2), runs an agent role in an isolated, watched session (F3), and shows every run live or
 replayed on the Console page, with buttons to test each CLI (F4), and lives in the tray, can
-start with your computer and has a Settings page (F5). Next: onboarding with your CV (F6).
+start with your computer and has a Settings page (F5), and sets up your profile from your CV:
+the profile agent asks a few questions, drafts your profile, job searches and form answers, and
+you approve each answer before it is ever used (F6). Next: the local AI client (F7).
 
 ## Requirements
 

@@ -30,6 +30,7 @@ class SettingsPage {
     this.note("");
     this.engines = s.engines;
     this.showEngines(s.engine || { engine: "claude", model: null, effort: null });
+    this.showRoles(s.roles);
     const p = s.preferences, bg = this.forms.background.elements, gen = this.forms.general.elements;
     bg.paused.checked = p.paused;
     bg.search_every_hours.value = p.search_every_hours;
@@ -63,6 +64,35 @@ class SettingsPage {
     }));
     this.fillModels(choice.model);
     this.fillEfforts(choice.effort);
+  }
+
+  showRoles(roles) {
+    const box = document.getElementById("roles");
+    box.replaceChildren(el("legend", "Per role (a role's own choice wins)"), ...Object.entries(roles).map(([role, choice]) => {
+      const row = el("div", "", "check");
+      const [engine, model, effort] = ["select", "select", "select"].map(() => el("select"));
+      engine.setAttribute("aria-label", `Engine for the ${role} role`);
+      model.setAttribute("aria-label", `Model for the ${role} role`);
+      effort.setAttribute("aria-label", `Effort for the ${role} role`);
+      engine.replaceChildren(new Option("As for all roles", ""), ...this.engines.map((e) => new Option(e.label, e.name)));
+      engine.value = choice ? choice.engine : "";
+      const fill = (m = null, f = null) => {
+        const e = this.engines.find((x) => x.name === engine.value);
+        model.disabled = effort.disabled = !e;
+        SettingsPage.options(model, e ? e.models.map((x) => x.name) : [], m, "The CLI's default");
+        const picked = e && e.models.find((x) => x.name === model.value);
+        SettingsPage.options(effort, picked ? picked.efforts : e ? e.efforts : [], f, "The CLI's default");
+      };
+      engine.addEventListener("change", () => fill());
+      model.addEventListener("change", () => fill(model.value));
+      fill(choice && choice.model, choice && choice.effort);
+      const save = el("button", "Save");
+      save.type = "button";
+      save.addEventListener("click", (e) => this.save(e, "/api/settings/engine", () => (
+        { role, engine: engine.value || null, model: model.value || null, effort: effort.value || null })));
+      row.append(el("span", role), engine, model, effort, save);
+      return row;
+    }));
   }
 
   engine() {

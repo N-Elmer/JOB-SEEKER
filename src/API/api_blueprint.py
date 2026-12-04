@@ -15,21 +15,46 @@ from werkzeug.exceptions import HTTPException
 from src.agent.harness.harness import Harness
 from src.agent.LLM.engine_catalog import KEY as ENGINES_KEY, NoEngine
 from src.model.preferences import PREFERENCES, SCHEMA
+from src.model.profile import SENSITIVE
 from src.service.autostart import Autostart
 from src.service.event_hub import EventHub
+from src.service.onboarding import Onboarding, OnboardingError
 
 KEEPALIVE = 15  # seconds between comments that keep an idle stream open
 SETTINGS = {**SCHEMA, "properties": {**SCHEMA["properties"], "autostart": {"type": "boolean"}}}
 NAME = {"type": ["string", "null"], "maxLength": 100}
-ENGINE_CHOICE = {"type": "object", "properties": {"engine": {"type": "string", "maxLength": 20}, "model": NAME,
-                                                  "effort": NAME},
+ENGINE_CHOICE = {"type": "object", "properties": {"role": NAME, "engine": NAME, "model": NAME, "effort": NAME},
                  "required": ["engine"], "additionalProperties": False}
+TEXT = lambda n: {"type": "string", "maxLength": n}  # noqa: E731
+OPT = lambda n: {"type": ["string", "null"], "maxLength": n}  # noqa: E731
+WORDS = {"type": "array", "maxItems": 20, "items": TEXT(120)}
+
+
+def _obj(props: dict, optional: tuple = ()) -> dict:
+    return {"type": "object", "properties": props, "required": [k for k in props if k not in optional],
+            "additionalProperties": False}
+
+
+REPLIES = _obj({"replies": {"type": "array", "maxItems": 10, "items": _obj(
+    {"key": TEXT(60), "question": TEXT(300), "answer": TEXT(2000)})}})
+PROFILE = _obj({
+    "profile": _obj({"name": OPT(120), "email": OPT(200), "phone": OPT(60), "links": WORDS, "summary": OPT(2000)}),
+    "searches": {"type": "array", "maxItems": 10, "items": _obj({
+        "titles": {**WORDS, "minItems": 1}, "keywords": WORDS, "locations": WORDS, "remote": {"type": "boolean"},
+        "salary_min": {"type": ["integer", "null"], "minimum": 0}, "min_score": {"type": ["integer", "null"],
+        "minimum": 0, "maximum": 100}, "active": {"type": "boolean"}}, optional=("min_score", "active"))},
+    "answers": {"type": "array", "maxItems": 100, "items": _obj({
+        "key": {"type": "string", "pattern": "^[a-z0-9_]{1,60}$"}, "question": {**TEXT(300), "minLength": 1},
+        "answer": {**TEXT(2000), "minLength": 1}, "approved": {"type": "boolean"}})},
+})
 
 
 class ApiBlueprint:
-    def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, on_change: Callable[[], None] = lambda: None):
+    def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
+                 on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
+        self.onboarding = onboarding
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -41,6 +66,10 @@ class ApiBlueprint:
         bp.get("/settings")(self.settings)
         bp.post("/settings")(self.save_settings)
         bp.post("/settings/engine")(self.save_engine)
+        bp.get("/profile")(self.profile)
+        bp.post("/profile")(self.save_profile)
+        bp.post("/profile/cv")(self.upload_cv)
+        bp.post("/profile/ask")(self.ask)
 
     def runs(self):
         active = set(self.harness.active())
@@ -88,6 +117,7 @@ class ApiBlueprint:
         s = self.harness.settings
         return jsonify(preferences={k: s.preference(k) for k in PREFERENCES}, autostart=self.autostart.enabled(),
                        engines=self.harness.catalog.describe(), engine=s.get(ENGINES_KEY, {}).get("all"),
+                       roles={r: s.get(ENGINES_KEY, {}).get("roles", {}).get(r) for r in self._roles()},
                        budget_left=self.harness.budget_left(), held=self.harness.held())
 
     def save_settings(self):
@@ -101,13 +131,56 @@ class ApiBlueprint:
         self.on_change()
         return jsonify(saved=sorted(body))
 
+    def _roles(self) -> list[str]:
+        """The roles that run on the saved choice (the check role is always told its engine)."""
+        return [r for r in self.harness.roles.roles if r != "check"]
+
     def save_engine(self):
-        """The engine, model and effort for all roles. ponytail: per-role rows join Settings with the
-        first role that runs on the saved choice (F6); EngineCatalog.set_choice already takes a role."""
+        """The engine, model and effort for all roles (role null), or one role's own (engine null:
+        the role follows the choice for all roles again)."""
         body = self._valid(ENGINE_CHOICE)
+        role = body.get("role")
+        if role is not None and role not in self._roles():
+            abort(400, f"no role {role!r}")
+        if role is None and body["engine"] is None:
+            abort(400, "choose an engine for all roles")
         try:
-            self.harness.catalog.set_choice(None, body["engine"], body.get("model"), body.get("effort"))
+            self.harness.catalog.set_choice(role, body["engine"], body.get("model"), body.get("effort"))
         except ValueError as e:
+            abort(400, str(e))
+        return jsonify(saved=True)
+
+    def profile(self):
+        cv = self.onboarding.profiles.cv()
+        p = self.onboarding.profiles
+        return jsonify(cv={"uploaded": bool(cv["docx"]), "from_pdf": bool(cv["pdf"]), "paragraphs": len(cv["paragraphs"])},
+                       profile=asdict(p.profile()), searches=[asdict(s) for s in p.searches()],
+                       answers=[dict(asdict(a), usable=a.usable) for a in p.answers()],
+                       onboarding={**(s := self.onboarding.state()), "live": s["run"] in self.harness.active()},
+                       sensitive=list(SENSITIVE))
+
+    def upload_cv(self):
+        file = request.files.get("cv")
+        if file is None:
+            abort(400, "send the CV as the form field cv")
+        try:
+            return jsonify(self.onboarding.upload(file.filename, file.read()))
+        except OnboardingError as e:
+            abort(400, str(e))
+
+    def ask(self):
+        try:
+            return jsonify(run=self.onboarding.ask(self._valid(REPLIES)["replies"])), 202
+        except OnboardingError as e:
+            abort(409, str(e))
+        except NoEngine as e:
+            abort(409, str(e))
+
+    def save_profile(self):
+        body = self._valid(PROFILE)
+        try:
+            self.onboarding.save(body["profile"], body["searches"], body["answers"])
+        except OnboardingError as e:
             abort(400, str(e))
         return jsonify(saved=True)
 

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Profile · Job Seeker{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='CSS/settings.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='CSS/profile.css') }}">
+  <script type="module" src="{{ url_for('static', filename='JS/profile.js') }}"></script>
+{% endblock %}
+{% block main %}
+<div class="settings profile">
+  <h1>Profile</h1>
+  <p class="note" id="note" role="status">Loading…</p>
+
+  <form id="cv-form" aria-labelledby="cv-title">
+    <h2 id="cv-title">1. Your CV</h2>
+    <p class="hint" id="cv-state"></p>
+    <label>Word (.docx) or PDF file <input type="file" name="cv" accept=".docx,.pdf" required></label>
+    <p class="hint">A Word file keeps your own layout when a CV is tailored. A PDF is turned into a Word
+      file once, and its layout may shift. Your CV stays on this computer, except that its text goes
+      to the AI engine you chose when the profile agent reads it.</p>
+    <div class="actions"><button type="submit">Upload</button></div>
+  </form>
+
+  <form id="ask-form" aria-labelledby="ask-title">
+    <h2 id="ask-title">2. Questions from the profile agent</h2>
+    <p class="hint" id="ask-state"></p>
+    <div id="questions"></div>
+    <div class="actions">
+      <button type="submit" id="ask">Draft my profile from the CV</button>
+    </div>
+  </form>
+
+  <form id="profile-form" aria-labelledby="profile-title">
+    <h2 id="profile-title">3. Check and save</h2>
+    <p class="hint" id="draft-state"></p>
+    <div class="actions"><button type="button" id="use-draft" hidden>Fill in the agent's draft</button></div>
+    <fieldset><legend>About you</legend>
+      <label>Name <input name="name" maxlength="120" autocomplete="name"></label>
+      <label>Email <input name="email" type="email" maxlength="200" autocomplete="email"></label>
+      <label>Phone <input name="phone" maxlength="60" autocomplete="tel"></label>
+      <label>Links, one per line <textarea name="links" rows="2"></textarea></label>
+      <label>Summary <textarea name="summary" rows="4" maxlength="2000"></textarea></label>
+    </fieldset>
+    <fieldset id="searches"><legend>Job searches</legend></fieldset>
+    <div class="actions"><button type="button" id="add-search">Add a search</button></div>
+    <fieldset id="answers"><legend>Answers for application forms</legend>
+      <p class="hint">Only answers you approve are ever used, word for word. Answers marked
+        <strong>sensitive</strong> are never taken from your CV.</p>
+    </fieldset>
+    <div class="actions"><button type="button" id="add-answer">Add an answer</button></div>
+    <div class="actions"><button type="submit">Save profile</button></div>
+  </form>
+</div>
+
+<template id="search-row">
+  <div class="row">
+    <label>Job titles, comma separated <input name="titles" required maxlength="1200"></label>
+    <label>Keywords, comma separated <input name="keywords" maxlength="1200"></label>
+    <label>Locations, comma separated <input name="locations" maxlength="1200"></label>
+    <label class="check"><input type="checkbox" name="remote"> Remote</label>
+    <label>Minimum yearly salary <input type="number" name="salary_min" min="0"></label>
+    <div class="actions"><button type="button" class="remove">Remove search</button></div>
+  </div>
+</template>
+<template id="answer-row">
+  <div class="row">
+    <label>Key <input name="key" required pattern="[a-z0-9_]{1,60}" title="lower case letters, digits and _"></label>
+    <label>Question <input name="question" required maxlength="300"></label>
+    <label>Answer <textarea name="answer" rows="2" required maxlength="2000"></textarea></label>
+    <p class="tags"></p>
+    <label class="check"><input type="checkbox" name="approved"> I approve this answer</label>
+    <div class="actions"><button type="button" class="remove">Remove answer</button></div>
+  </div>
+</template>
+{% endblock %}

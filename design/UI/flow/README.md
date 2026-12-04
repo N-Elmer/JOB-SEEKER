@@ -5,7 +5,7 @@ link to the console):
 
 | Page | What it shows | Leads to |
 |---|---|---|
-| **Onboarding** (first start) | CV upload; the profile agent's questions as a chat; target searches; approved answers vault | Inbox |
+| **Profile** (onboarding on the first start; the start page until a profile is saved) | 1. CV upload (Word, or PDF turned into Word once). 2. The profile agent's questions, in rounds (send answers, or go straight to the draft; the fourth round asks nothing). 3. The draft to check and save: about you, job searches, answers for application forms, each approved on its own (new wording needs a new approval; sensitive answers marked and never taken from the CV) | Inbox (Console until D6) |
 | **Inbox** | New matches as cards: title, company, location, score, top reasons, gaps, flags | Review |
 | **Review** | Left: job description and original link. Middle: reasons, gaps, flags, form questions and the answers that will be used. Right: tabs for CV diff, CV PDF, cover letter. Actions: Approve, Edit, Reject (reason), Snooze | Inbox; Applications (after Fill) |
 | **Applications** | Tracker board: Ready to fill, Filled (waiting for the user), Submitted, In process, Interview, Offer, Closed | Application |

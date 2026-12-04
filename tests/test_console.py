@@ -49,7 +49,7 @@ class ConsoleTest(unittest.TestCase):
         self.fail(f"run {run_id} still active")
 
     def test_the_page_carries_the_token_and_its_files(self):
-        self.assertEqual(self.get("/").headers["Location"], "/console")
+        self.assertEqual(self.get("/").headers["Location"], "/profile")  # onboarding first
         page = self.get("/console").get_data(as_text=True)
         self.assertIn(f'<meta name="job-seeker-token" content="{self.seeker.token}">', page)
         for f in ("CSS/common.css", "CSS/console.css", "JS/console.js", "JS/common.js"):

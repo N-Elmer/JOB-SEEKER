@@ -14,6 +14,7 @@ HERE = Path(__file__).parent
 # name: (tools, timeout in seconds)
 TABLE = {
     "check": ((), 180),  # Settings: is the CLI installed, signed in and answering?
+    "profile": ((), 600),  # onboarding: CV and replies in the prompt, so no tools
 }
 
 

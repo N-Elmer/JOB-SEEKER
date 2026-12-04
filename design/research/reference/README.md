@@ -138,6 +138,11 @@ CV.
   goes backwards, so each run receives one contiguous piece of the new text and is rewritten in
   place (`w:t` with `xml:space="preserve"`, `w:tab` for tabs, `w:br` for line breaks).
 - Reorder: remove sibling `w:p` elements and reinsert them in the same slots.
+- PDF to Word (F6, 2026-12-05): `--infilter=writer_pdf_import --convert-to "docx:MS Word 2007 XML"`
+  takes about 4 s; every line lands in a text box, which the paragraph ids above cover, and a
+  bullet glyph becomes a paragraph of its own (skipped: no letters or digits). The snap build
+  cannot read `/tmp` ("source file could not be loaded") or hidden folders in the home folder, so
+  conversions run in a work folder under `~/snap/libreoffice/common/`.
 - PDF: `libreoffice -env:UserInstallation=<file URI of a private profile> --headless --convert-to
   pdf --outdir <dir> <file.docx>`; 9 to 11 s the first time, about 4 s after. The private profile
   avoids clashing with a LibreOffice the user has open.

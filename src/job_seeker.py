@@ -26,11 +26,15 @@ from src.database.database import Database
 from src.database.paths import ROOT, Paths
 from src.database.run_repository import RunRepository
 from src.agent.tools.mail.thunderbird import Thunderbird
+from src.agent.tools.office import LibreOffice
 from src.controller.console_controller import ConsoleController
+from src.controller.profile_controller import ProfileController
 from src.controller.settings_controller import SettingsController
+from src.database.profile_repository import ProfileRepository
 from src.database.settings_repository import SettingsRepository
 from src.service.autostart import ICON, Autostart
 from src.service.event_hub import EventHub
+from src.service.onboarding import MAX_CV_BYTES, Onboarding
 from src.service.tray import Tray, claim_name, session_bus
 
 HOST = "127.0.0.1"
@@ -53,6 +57,8 @@ class JobSeeker:
         self.hub = EventHub()
         self.harness = Harness(self.engines, RoleRegistry(), RunRepository(self.db), self.settings, self.paths,
                                listener=self.hub.publish)
+        self.profiles = ProfileRepository(self.db)
+        self.onboarding = Onboarding(self.harness, self.profiles, self.settings, self.paths, LibreOffice())
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
@@ -60,8 +66,11 @@ class JobSeeker:
 
     def _flask(self) -> Flask:
         app = Flask(__name__, template_folder=str(ROOT / "templates"), static_folder=str(ROOT / "static"))
+        app.config["MAX_CONTENT_LENGTH"] = MAX_CV_BYTES + 1024 * 1024  # the largest request: a CV upload
         app.before_request(self._guard)
-        app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self._settings_changed).blueprint)
+        app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding,
+                                            self._settings_changed).blueprint)
+        app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(SettingsController(self.token).blueprint)
         return app

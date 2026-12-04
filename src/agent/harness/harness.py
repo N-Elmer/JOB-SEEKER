@@ -63,11 +63,12 @@ class Harness:
         `engine` runs that CLI with its own defaults instead of the saved choice (the check role)."""
         return self._execute(self._prepare(role_name, task, background, job_id, engine, on_event))
 
-    def start(self, role_name: str, task: str, **kw) -> int:
-        """The same, in a thread: returns the run's id at once."""
+    def start(self, role_name: str, task: str, on_done: Callable[[Run, object], None] | None = None, **kw) -> int:
+        """The same, in a thread: returns the run's id at once; `on_done(run, output)` hears the end."""
         agent = self._prepare(role_name, task, kw.get("background", False), kw.get("job_id"), kw.get("engine"),
                               kw.get("on_event"))
-        threading.Thread(target=self._execute, args=(agent,), daemon=True, name=f"run-{agent.run.id}").start()
+
+        threading.Thread(target=self._execute, args=(agent, on_done), daemon=True, name=f"run-{agent.run.id}").start()
         return agent.run.id
 
     def _prepare(self, role_name, task, background, job_id, engine, on_event) -> AgentRun:
@@ -105,8 +106,8 @@ class Harness:
                        "fallback": choice.fallback})
         return agent
 
-    def _execute(self, agent: AgentRun) -> tuple[Run, object]:
-        run = agent.run
+    def _execute(self, agent: AgentRun, on_done=None) -> tuple[Run, object]:
+        run, output = agent.run, None
         try:
             output = agent.execute()
         except Exception as e:  # noqa: BLE001  a run that cannot start is recorded, not lost
@@ -117,7 +118,11 @@ class Harness:
             self.runs.save(run)  # before it leaves the active set, so no one sees a stopped run still running
             with self._lock:
                 self._active.pop(run.id, None)
-            self.listener({"run": run.id, "kind": "end", "status": run.status, "error": run.error})
+            try:
+                if on_done:  # before the end is announced, so a page that hears the end finds the result
+                    on_done(run, output)
+            finally:
+                self.listener({"run": run.id, "kind": "end", "status": run.status, "error": run.error})
         return run, output
 
     def active(self) -> list[int]:

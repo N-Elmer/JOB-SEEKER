@@ -75,4 +75,7 @@ button per CLI), the JSON API and the shared page look; a live Claude Code check
 passed. 30 tests (4 live). F5 done: the tray icon with its menu, one running copy, autostart
 from Settings, start minimised, the Settings page (engine, pause, schedule, quiet hours, budget,
 console view), and background runs held while paused or in quiet hours; checked live on GNOME.
-37 tests (4 live). Next: F6 (onboarding: CV, profile, searches, answers vault).
+37 tests (4 live). F6 done: CV upload (Word, or PDF through LibreOffice), the profile role's
+rounds of questions, the draft checked and saved by the user with each answer approved on its own,
+and an engine per role in Settings; the profile role checked live on both CLIs with an invented
+CV. 46 tests (6 live). Next: F7 (Ollama client and vector store).

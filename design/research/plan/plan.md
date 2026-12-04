@@ -80,11 +80,11 @@ src/
                                ProfileRepository, JobRepository, ApplicationRepository,
                                MailRepository, RunRepository, SettingsRepository; Paths
   API/                         ApiBlueprint: JSON endpoints and SSE streams (console, inbox updates)
-  controller/                  one class per page: OnboardingController, InboxController,
+  controller/                  one class per page: ProfileController (onboarding), InboxController,
                                ReviewController, ApplicationsController, PracticeController,
                                MailLogController, MailLabController, ConsoleController,
                                SettingsController
-  service/                     Scheduler, Tray, Autostart, NotificationCenter with Notifier (abstract)
+  service/                     Onboarding, EventHub, Scheduler, Tray, Autostart, NotificationCenter with Notifier (abstract)
                                -> DesktopNotifier, TelegramNotifier, EmailNotifier; TelegramBot;
                                MailWatcher (runs the mail pipeline on schedule)
   agent/
@@ -106,7 +106,7 @@ src/
                                MailEvaluator (replay over labelled messages)
 static/CSS/  static/JS/        vanilla; one stylesheet and script per page plus common.*; page
                                scripts are ES classes (one per page) using shared modules
-templates/                     onboarding, inbox, review, applications, application, practice,
+templates/                     profile (onboarding), inbox, review, applications, application, practice,
                                mail, mail_lab, console, settings
 tests/                         invented fixtures only (a fictional CV, fictional companies and mail)
 data/                          (git-ignored, created at first start) job-seeker.db, profile/,
@@ -138,7 +138,7 @@ The class diagram is [class.puml](../../UML/code/class.puml). The rules:
 
 | Role | Runs when | Tools (MCP) | Output |
 |---|---|---|---|
-| **profile** | onboarding, profile edits | read CV text, save profile draft | profile + target searches + answers to approve |
+| **profile** | onboarding, profile edits | none (CV paragraphs and the user's replies in the prompt) | questions for the user, and a draft profile, target searches and answers to approve |
 | **discover** | schedule, for career pages with no known ATS | browser read-only (navigate, read, extract), save postings | postings (title, location, URL, description) |
 | **match** | after each discovery batch, for jobs the embedding prefilter ranks high enough | none (input in prompt) | score 0 to 100, reasons, gaps, ghost/scam flags |
 | **tailor** | match above the user's threshold | none (CV paragraphs + job in prompt) | CV edits by paragraph id with reasons, cover letter |
@@ -757,8 +757,27 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       registered with the tray host, menu read and Pause flipped over D-Bus, a second copy left
       at once, Quit and SIGTERM exited cleanly and released the name; the autostart entry passed
       `desktop-file-validate` and `gio launch` started the app minimised.
-- [ ] F6 Onboarding: CV upload (DOCX, PDF), profile role questionnaire, target searches, approved
+- [x] F6 Onboarding: CV upload (DOCX, PDF), profile role questionnaire, target searches, approved
       answers vault (contract 3).
+      Done 2026-12-05: `MasterCv` (paragraph ids from S4; editing joins it in T1), `Profile`,
+      `Search` and `Answer` (`src/model/profile.py`), `ProfileRepository`, `LibreOffice`
+      (`src/agent/tools/office.py`), the `Onboarding` service, the profile role's prompt and
+      schema, `ProfileController` and the Profile page. A Word CV is the master as it is; a PDF is
+      turned into Word once by LibreOffice (its text lands in text boxes, which the paragraph ids
+      cover). The profile role needs no tools: the CV's paragraphs and the user's replies go in
+      its prompt, so its tool set is empty (narrower than the planned "read CV, save draft"; our
+      MCP server arrives with the first role that needs a tool). Rounds: each run returns up to
+      five questions and a draft; the user answers and sends the next round, or saves the draft
+      at any time; the fourth round asks nothing. The draft is only a proposal: the user checks
+      it on the page and approves each answer; new wording voids an approval (`Answer.edit`).
+      Sensitive answers taken from the CV are dropped in code as well as forbidden in the prompt.
+      `/` opens the Profile page until a profile with searches is saved. Settings gained a row per
+      role for engine, model and effort (a role's own choice wins; "As for all roles" drops it).
+      Found on the way: the LibreOffice snap cannot see `/tmp` or hidden folders, so conversions
+      run in a work folder under `~/snap/libreoffice/common/`, deleted afterwards. The harness's
+      `start(on_done)` hears a run's result before its end is announced. Checked on an invented
+      CV that states a nationality (NB-13): Claude Code 6.1 s and Codex 13.1 s, both valid, both
+      asked about work authorisation instead of answering it from the CV.
 - [ ] F7 `OllamaClient` (loopback only, local models only, contract 1: Laya decisions through
       `/v1/systemone`, the judge's chat through `/api/chat` with a JSON schema, embeddings, which
       device Ollama uses) and `VectorStore` (embedding table,
