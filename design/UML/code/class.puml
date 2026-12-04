@@ -70,14 +70,31 @@ package "src/database" {
 
 package "src/agent/LLM" {
   abstract class Engine {
+    +installed(): bool
+    +version(): str
+    +models(): list[Model]
+    +efforts_for(model): tuple
     +argv(role, schema, mcp_config): list
     +parse(line): RunEvent
+  }
+  class Model {
+    +name
+    +efforts
+    +default_effort
   }
   class ClaudeEngine
   class CodexEngine
   class EngineCatalog {
     +installed(): list
-    +choice(role)
+    +describe(): list
+    +choice(role): Choice
+    +set_choice(role, engine, model, effort)
+  }
+  class Choice {
+    +engine
+    +model
+    +effort
+    +fallback
   }
   class RunEvent
   class OllamaClient {
@@ -226,6 +243,10 @@ Database o-- MailRepository
 
 Harness o-- RoleRegistry
 Harness o-- EngineCatalog
+JobSeeker *-- EngineCatalog
+EngineCatalog --> SettingsRepository : choices
+EngineCatalog ..> Choice
+Engine ..> Model
 Harness ..> AgentRun : creates
 AgentRun --> Engine
 AgentRun ..> RunEvent

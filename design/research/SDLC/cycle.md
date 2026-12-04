@@ -65,4 +65,6 @@ embedding model (best job prefilter and answer shortlist on an invented set, mul
 per text on a CPU; Laya, the judge and it fit in 12 GB of GPU together); similarity only
 shortlists form answers. Phase 0 complete. F1 done: the app starts (`python app.py`), keeps its schema in `data/`, binds
 127.0.0.1, refuses foreign Hosts and any change without the per-install token; 8 tests green.
-Next: F2 (engines).
+F2 done: engine detection, models and efforts from each CLI (Claude Code's
+`--help`, Codex's `debug models`), the choice per role with Claude Code as default and fallback
+to the other CLI; 15 tests green (3 of them live, with JOBSEEKER_LIVE=1). Next: F3 (harness).

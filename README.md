@@ -52,7 +52,8 @@ starting with your computer (S6), mail accuracy (S7: on an invented set, then on
 sample of real mail, which added a local judge model; no email about your own applications lost
 and no wrong cloud pass on fresh mail), and the local embedding model (S8). Phase 0 is complete. The app
 itself is being built: so far it starts, keeps its database in `data/` and accepts changes only
-from its own pages (F1).
+from its own pages (F1), and finds your Claude Code and Codex with their models and effort levels
+(F2).
 Next: S7 on a labelled sample of your own mail, then embeddings (S8). Nothing runs as an app yet.
 
 ## Requirements

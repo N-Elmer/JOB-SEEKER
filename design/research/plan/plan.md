@@ -692,7 +692,19 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       the schema and the E-R diagram in step. The other repositories arrive with their domain
       classes (profile F6, jobs D4, runs F3, applications A, mail M) rather than as empty shells.
       E-R gained `setting`, `mail_config.judge_instructions_json` and the mail cursor's anchor.
-- [ ] F2 `agent/LLM`: engine detection, models, efforts, per-role choice.
+- [x] F2 `agent/LLM`: engine detection, models, efforts, per-role choice.
+      Done 2026-12-04: `src/agent/LLM/engine.py` (`Engine`, `ClaudeEngine`, `CodexEngine`,
+      `Model`) and `engine_catalog.py` (`EngineCatalog`, `Choice`). CLIs found on `PATH` or
+      through `JOBSEEKER_CLAUDE` / `JOBSEEKER_CODEX`; children never get `CLAUDE*` variables.
+      Claude Code has no command that lists models: its aliases and effort levels are read from
+      `--help` (plus `haiku`, known from S1), and a full model name is accepted. Codex: `codex
+      debug models` (the account's catalog; the bundled one if that fails), models marked `list`
+      only, each with its effort levels and default; reading it changes nothing in the user's
+      Codex folder (checked). Choices are stored in settings for all roles and per role (a
+      role's own choice wins), default Claude Code with the CLI's own model and effort; a choice
+      the engine does not offer is refused; a missing CLI falls back to the other one, marked for
+      Settings. Live on this computer: Claude Code 2.1.335 with 4 models, Codex 0.172.0 with 8.
+      Tests with fake CLIs in `tests/test_engines.py`, plus a live test (`JOBSEEKER_LIVE=1`).
 - [ ] F3 `agent/harness`: run, stream, log, timeout, cancel, daily budget; role table; output
       validation.
 - [ ] F4 Console page: live SSE, readable or raw, replay of past runs; tray entry.

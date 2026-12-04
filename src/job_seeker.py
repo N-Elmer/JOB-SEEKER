@@ -15,6 +15,8 @@ import logging
 from flask import Flask, abort, jsonify, request
 from werkzeug.serving import make_server
 
+from src.agent.LLM.engine import ClaudeEngine, CodexEngine
+from src.agent.LLM.engine_catalog import EngineCatalog
 from src.database.database import Database
 from src.database.paths import ROOT, Paths
 from src.database.settings_repository import SettingsRepository
@@ -32,6 +34,7 @@ class JobSeeker:
         self.db = Database(paths.db).migrate()
         self.settings = SettingsRepository(self.db)
         self.token = self.settings.install_token()
+        self.engines = EngineCatalog([ClaudeEngine(), CodexEngine()], self.settings)
         self.app = self._flask()
         self._server = None
 

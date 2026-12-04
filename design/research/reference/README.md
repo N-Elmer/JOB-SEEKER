@@ -323,8 +323,8 @@ and [Ollama's announcement of decision models](https://ollama.com/blog/decision-
 |---|---|---|
 | Linux desktop with a system tray | Ubuntu 24.04, GNOME on X11 (AppIndicator extension enabled) | tray icon, autostart, notifications |
 | Python | 3.12 | the app |
-| Claude Code | 2.1.332: `-p`, `--output-format stream-json`, `--json-schema`, `--mcp-config`, `--strict-mcp-config`, `--tools`, `--allowedTools`, `--model`, `--effort`, `--resume` | AI engine |
-| Codex | codex-cli 0.172.0: `exec` with `--json`, `--output-schema`, `-s`, `-m`, `-c`, `--ephemeral`, `--skip-git-repo-check` | AI engine |
+| Claude Code | 2.1.335 (S1 on 2.1.332); models and efforts read from `--help`: `-p`, `--output-format stream-json`, `--json-schema`, `--mcp-config`, `--strict-mcp-config`, `--tools`, `--allowedTools`, `--model`, `--effort`, `--resume` | AI engine |
+| Codex | codex-cli 0.172.0: `debug models` (the account's model catalog as JSON, `--bundled` offline), `exec` with `--json`, `--output-schema`, `-s`, `-m`, `-c`, `--ephemeral`, `--skip-git-repo-check` | AI engine |
 | Google Chrome | current stable | the agent's browser (its own profile in `data/chrome-profile`) |
 | LibreOffice | 26.8 (snap) | DOCX to PDF; the snap can only reach files under the home folder |
 | Ollama (optional) | 0.40, NVIDIA RTX 4080 Laptop GPU (12 GB) and 32 GB RAM; CPU-only also supported | Laya mail decisions, the mail judge (`gemma4:e4b`) and local embeddings (`embeddinggemma`); thresholds and models chosen by measurement in S7 and S8 |
