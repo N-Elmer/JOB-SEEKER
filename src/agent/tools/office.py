@@ -1,5 +1,6 @@
-"""LibreOffice, headless, for file conversions: a PDF-only CV to DOCX once (F6), and later each
-tailored CV to PDF (S4). It runs with its own profile, so it never clashes with a LibreOffice the
+"""LibreOffice, headless, for file conversions: a PDF-only CV to DOCX once (F6), and each tailored
+CV to PDF (S4, T1); `pdf_pages` reads a PDF's text page by page for the fit check (poppler's
+`pdftotext`, installed with the desktop). It runs with its own profile, so it never clashes with a LibreOffice the
 user has open. The snap build sees only its own folder under ~/snap and non-hidden home folders, so
 every conversion happens in a work folder inside ~/snap/libreoffice/common/ for the snap (a
 temporary folder otherwise), and the work folder is deleted afterwards."""
@@ -48,3 +49,16 @@ class LibreOffice:
             return dest
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+
+def pdf_pages(pdf: Path) -> list[str]:
+    """Each page's text, in reading order (not -layout, which puts a table's columns on one line)."""
+    if not shutil.which("pdftotext"):
+        raise OfficeError("pdftotext is not installed (poppler-utils)")
+    try:
+        done = subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired as e:
+        raise OfficeError("pdftotext took longer than 60 s") from e
+    if done.returncode:
+        raise OfficeError(f"pdftotext could not read the PDF: {done.stderr.strip()[-300:]}")
+    return done.stdout.split("\f")[:-1]  # every page ends with a form feed

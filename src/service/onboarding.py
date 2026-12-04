@@ -12,7 +12,7 @@ from src.agent.tools.office import LibreOffice, OfficeError
 from src.database.paths import Paths
 from src.database.profile_repository import ProfileRepository
 from src.database.settings_repository import SettingsRepository
-from src.model.master_cv import MasterCv
+from src.model.cv_document import CvDocument
 from src.model.profile import SENSITIVE, Answer, Profile, Search
 from src.model.run import Run
 
@@ -54,7 +54,7 @@ class Onboarding:
         else:
             raise OnboardingError(f"{filename or 'the file'} is not a Word (.docx) or PDF file")
         try:
-            paragraphs = MasterCv(docx).paragraphs()
+            paragraphs = CvDocument(docx).paragraphs()
         except Exception as e:  # noqa: BLE001  python-docx raises several kinds on a broken file
             raise OnboardingError(f"the CV could not be read: {type(e).__name__}") from e
         if not paragraphs:

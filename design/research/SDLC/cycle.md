@@ -108,4 +108,8 @@ reads kept; background rounds held while paused, in quiet hours, and their match
 budget), Search now in the tray and the Inbox, desktop notifications, and the Inbox page with each
 job's source credited. Checked live: a catch-up round over seven real boards and 5 match batches.
 87 tests (12 live). Phase 2 is complete: the MVP loop (find, filter, score, show) runs. Next:
-Phase 3, T1 (`CvDocument`).
+Phase 3, T1 (`CvDocument`). T1 done: `CvDocument` (edits by paragraph id that keep the
+formatting, reorder, tracked changes accepted, text boxes edited, saved only as a copy, the fit
+check from both PDFs) and `HonestyCheck` (new numbers, titles and degrees, names and terms, and
+words taken from the job, flagged); rendered with LibreOffice, a CV that came as a PDF included.
+94 tests (13 live; the user's own Word CV is a local-only check). Next: T2 (tailor role).

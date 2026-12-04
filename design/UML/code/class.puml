@@ -12,10 +12,17 @@ class JobSeeker {
 }
 
 package "src/model" {
-  class Profile
-  class MasterCv {
+  class CvDocument {
     +paragraphs(): id and text
+    +edit(id, text)
+    +reorder(ids)
+    +save(copy)
+    +fit(pages before, pages after): problems
   }
+  class HonestyCheck {
+    +flags(id, text): new numbers, titles, names, job words
+  }
+  class Profile
   class Answer {
     +sensitive: bool
     +usable: bool
@@ -188,12 +195,6 @@ package "src/agent/tools" {
   class SubmitGuard {
     +allows(element): bool
   }
-  class CvDocument {
-    +paragraphs()
-    +apply(edits): CvDocument
-    +render_pdf(path)
-  }
-  class HonestyCheck
   class VectorStore {
     +add(kind, items): embedded
     +remove(kind, ref)
@@ -434,7 +435,7 @@ JobSeeker *-- ProfileController
 Onboarding --> Harness : profile role
 Onboarding --> ProfileRepository
 Onboarding --> LibreOffice : PDF to Word
-Onboarding ..> MasterCv : reads
+Onboarding ..> CvDocument : reads
 ApiBlueprint --> Onboarding
 ProfileRepository ..> Profile
 ProfileRepository ..> Search

@@ -242,6 +242,14 @@ CV.
   so a wrapped cell is interleaved with its neighbour), and whitespace collapsed (phrases wrap).
 - A longer edit can grow a line (a table cell did), so tailoring needs a fit check against the
   original's page count and layout.
+- T1 (2026-12-05): tracked changes are accepted in memory on opening (unwrap `w:ins` and
+  `w:moveTo`, drop `w:del`, `w:moveFrom`, the `*PrChange` elements and the move range marks).
+  Editing a text box's paragraph leaves its `mc:Fallback` copy with the old text, so the
+  Fallback is removed (Word and LibreOffice read the `mc:Choice`); the paragraph holding the box
+  changes with it. A CV that came as a PDF (every line in a text box) edits and renders the same
+  way. The fit check looks for each untouched paragraph's first 40 characters (12 at least) in
+  both PDFs' pages: on a later page in the tailored one means it was pushed. Four renders and one
+  PDF import take about 23 s warm.
 
 ## Thunderbird mail files (S5)
 

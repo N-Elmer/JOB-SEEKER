@@ -914,10 +914,29 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 
 ### Phase 3: tailoring and review
 
-- [ ] T1 `CvDocument`: paragraphs, edits, reorder, render PDF (the S4 algorithm), fit check;
+- [x] T1 `CvDocument`: paragraphs, edits, reorder, render PDF (the S4 algorithm), fit check;
       `HonestyCheck`. Also: accept tracked changes in the working copy before editing; read text
       boxes (S4 skipped their fallback copies but had none to edit); a CV made by hand in Word
       (with its own quirks) as a local-only check on the user's computer.
+      Done 2026-12-05. Built: `CvDocument` (`src/model/cv_document.py`, replacing F6's `MasterCv`):
+      paragraph ids as in S4; tracked changes accepted in memory when a file is opened
+      (insertions kept, deletions and old formatting dropped; a deleted paragraph mark or row
+      keeps its now empty paragraph, so the ids stay the master's); `edit` (the S4 alignment; it
+      refuses an unknown id or an edit that empties a paragraph; editing a text box removes the
+      box's stale `mc:Fallback` copy); `reorder` (distinct siblings only); `save` (never over the
+      master); `fit` (from both PDFs' page texts: more pages, or an untouched paragraph's start on
+      a later page). Rendering is `LibreOffice.convert(docx, "pdf")`, and `pdf_pages` reads a
+      PDF's pages with `pdftotext`. `HonestyCheck` (`src/model/honesty_check.py`): each word of
+      an edit the master does not contain is flagged when it is a number (digits or a number
+      word), a title or degree word, a name or term (an acronym, a capital inside or a symbol, a
+      capital in mid-sentence), or a word of the job posting; plain rephrasing passes. Checked on
+      an invented CV: formatting kept (bold label, italic small dates after a tab, a bold lead
+      with inserted words), every untouched paragraph byte-identical, text box and tracked
+      changes; LibreOffice renders: a short edit fits, a long one is caught (more pages, three
+      paragraphs pushed); a CV that came as a PDF (its text in text boxes) edited and rendered
+      with the new text only. The check on a CV made by hand in Word is ready as a local-only
+      test (`JOBSEEKER_CV=<file>`, counts only, the copies left in `data/cv-check/`); no such CV
+      is on this computer yet, so it waits for the user's file.
 - [ ] T2 Tailor role: CV edits and cover letter (cover letter rendered from a DOCX made in the CV's
       style).
 - [ ] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will

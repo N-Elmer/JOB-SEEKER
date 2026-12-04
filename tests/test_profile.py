@@ -14,7 +14,7 @@ from docx import Document
 
 from src.database.paths import Paths
 from src.job_seeker import TOKEN_HEADER, JobSeeker
-from src.model.master_cv import MasterCv
+from src.model.cv_document import CvDocument
 from src.model.profile import Answer
 from src.service.autostart import Autostart
 from src.service.onboarding import ROUNDS
@@ -103,7 +103,7 @@ class ProfileTest(unittest.TestCase):
     def test_master_cv_paragraphs_have_stable_ids(self):
         path = Path(self.tmp.name) / "cv.docx"
         path.write_bytes(invented_cv())
-        self.assertEqual(MasterCv(path).paragraphs(), [
+        self.assertEqual(CvDocument(path).paragraphs(), [
             {"id": "b0", "text": "<YOUR_NAME>"}, {"id": "b1", "text": "you@example.com"},
             {"id": "b3", "text": "Backend developer, Example Corp, 2021 to 2024"},
             {"id": "h0", "text": "Curriculum vitae"}])

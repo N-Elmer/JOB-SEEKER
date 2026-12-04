@@ -72,14 +72,18 @@ reasons, your gaps, and flags for likely ghost jobs, scams and places you cannot
 All of this runs on its own every few hours (and catches up after the computer was off), or at
 once with Search now in the tray or the Inbox; each job board is read no more often than its terms
 allow. The Inbox shows your matches best first, each credited to the board it came from, and a
-desktop notification tells you when new ones arrive (D6). Phase 2 is complete. Next: tailoring
-your CV for a job and reviewing it (Phase 3).
+desktop notification tells you when new ones arrive (D6). Phase 2 is complete. Phase 3,
+tailoring: your Word CV can be edited by paragraph while every bold label, date and bullet keeps
+its formatting, turned into a PDF and checked to still fit its pages; an honesty check flags any
+number, title, name, skill or word from the job that your CV does not already say (T1). Next: the
+tailor agent (T2).
 
 ## Requirements
 
 Linux with a system tray (GNOME needs the AppIndicator extension) and the system's Python GTK
 bindings (`python3-gi`, installed with GNOME), Python 3.12, Google Chrome,
-LibreOffice, and Claude Code or Codex installed and signed in. Optional: Thunderbird (mail; it does
+LibreOffice, `pdftotext` (poppler-utils, installed with GNOME), and Claude Code or Codex installed
+and signed in. Optional: Thunderbird (mail; it does
 not need to be open: when it is closed, the app runs it in the background for a minute to check
 mail, and Open Thunderbird in the tray opens yours), Ollama with `ollama pull laya`,
 `ollama pull gemma4:e4b` (the local mail judge, about 7 GB) and `ollama pull embeddinggemma` (the
