@@ -67,4 +67,6 @@ shortlists form answers. Phase 0 complete. F1 done: the app starts (`python app.
 127.0.0.1, refuses foreign Hosts and any change without the per-install token; 8 tests green.
 F2 done: engine detection, models and efforts from each CLI (Claude Code's
 `--help`, Codex's `debug models`), the choice per role with Claude Code as default and fallback
-to the other CLI; 15 tests green (3 of them live, with JOBSEEKER_LIVE=1). Next: F3 (harness).
+to the other CLI; 15 tests green (3 of them live, with JOBSEEKER_LIVE=1). F3 done: the harness runs a role in an isolated CLI session with the watchdog,
+logs every line, times out, cancels, keeps the background budget and validates output; the check
+role passed live on Claude Code and Codex. 26 tests (4 live). Next: F4 (console page).

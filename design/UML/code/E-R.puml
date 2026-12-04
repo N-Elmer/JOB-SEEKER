@@ -249,9 +249,10 @@ entity run {
   engine
   model
   effort
+  trigger (user/background)
   started
   ended
-  status
+  status (running/ok/failed/stopped/timeout/cancelled)
   log_path
   job_id
   error

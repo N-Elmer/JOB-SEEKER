@@ -705,8 +705,25 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       the engine does not offer is refused; a missing CLI falls back to the other one, marked for
       Settings. Live on this computer: Claude Code 2.1.335 with 4 models, Codex 0.172.0 with 8.
       Tests with fake CLIs in `tests/test_engines.py`, plus a live test (`JOBSEEKER_LIVE=1`).
-- [ ] F3 `agent/harness`: run, stream, log, timeout, cancel, daily budget; role table; output
+- [x] F3 `agent/harness`: run, stream, log, timeout, cancel, daily budget; role table; output
       validation.
+      Done 2026-12-04: `src/agent/harness/` (`Harness`, `AgentRun`, `Role`, `RoleRegistry`, the
+      `check` role's prompt and schema), `src/agent/LLM/run_event.py`, each engine's command
+      (`argv`, the S1 and S2 flags) and event parser, `src/model/run.py` and `RunRepository`.
+      A run starts in `data/runs/<id>/` in its own process group, with a clean environment and
+      stdin closed; every line goes to `data/runs/<id>.jsonl`. The watchdog works from
+      allowlists: an event or Codex item type not known to be safe stops the run, as do session
+      tools other than the role's (Claude's init), a tool outside the role, another MCP server,
+      a refused permission or a line that is not JSON. Timeout and cancel stop the whole process
+      group. Output is validated with jsonschema (pinned; it came with `mcp`). Background runs
+      stop at the daily budget (default 40, a guess, Settings in F5); user runs always run. The
+      `check` role (no tools) lets Settings test that a CLI is signed in and answering. Live:
+      Claude Code (haiku) 3.0 s, Codex (gpt-6-luna, low) 7.0 s, both ok with the watchdog on.
+      Found on the way: the venv rebuilt in S6 lacked `mcp`, `browser-use` and `python-docx`
+      (reinstalled; the venv's `pip` script is broken, so `python -m pip`). Prompts are passed
+      as an argument (ponytail: Linux caps one argument at 128 KB; stdin if a task outgrows it).
+      The schema is applied with CREATE IF NOT EXISTS (ponytail: a versioned migration step
+      when a release first changes the schema of a database already in use).
 - [ ] F4 Console page: live SSE, readable or raw, replay of past runs; tray entry.
 - [ ] F5 Tray, autostart, start minimised; Settings page (engine, schedule, pause, budget,
       console mode, autostart). Tray menu includes "Open Thunderbird" (`Thunderbird.open_for_user`).

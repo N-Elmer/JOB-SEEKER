@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "ok": {"type": "boolean"},
+    "engine_note": {"type": "string", "maxLength": 200}
+  },
+  "required": ["ok", "engine_note"],
+  "additionalProperties": false
+}

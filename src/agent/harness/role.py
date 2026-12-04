@@ -1,0 +1,38 @@
+"""Agent roles: what each one may call and what it must return. A role's tool set is as narrow as its
+task (contract 1): its exact tool names on our MCP server, nothing else. Prompts and schemas are code
+(prompts/<role>.md, schemas/<role>.json): they change only with a check on invented data. Roles
+join the table with the tasks that build them."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+HERE = Path(__file__).parent
+
+# name: (tools, timeout in seconds)
+TABLE = {
+    "check": ((), 180),  # Settings: is the CLI installed, signed in and answering?
+}
+
+
+@dataclass(frozen=True)
+class Role:
+    name: str
+    tools: tuple[str, ...]
+    timeout: float
+    prompt: str
+    schema: dict
+
+
+class RoleRegistry:
+    def __init__(self, table: dict = TABLE, folder: Path = HERE):
+        self.roles = {name: Role(name, tuple(tools), timeout, (folder / "prompts" / f"{name}.md").read_text(),
+                                 json.loads((folder / "schemas" / f"{name}.json").read_text()))
+                      for name, (tools, timeout) in table.items()}
+
+    def get(self, name: str) -> Role:
+        if name not in self.roles:
+            raise KeyError(f"no role {name!r}")
+        return self.roles[name]

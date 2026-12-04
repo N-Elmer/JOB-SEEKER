@@ -17,8 +17,11 @@ from werkzeug.serving import make_server
 
 from src.agent.LLM.engine import ClaudeEngine, CodexEngine
 from src.agent.LLM.engine_catalog import EngineCatalog
+from src.agent.harness.harness import Harness
+from src.agent.harness.role import RoleRegistry
 from src.database.database import Database
 from src.database.paths import ROOT, Paths
+from src.database.run_repository import RunRepository
 from src.database.settings_repository import SettingsRepository
 
 HOST = "127.0.0.1"
@@ -35,6 +38,7 @@ class JobSeeker:
         self.settings = SettingsRepository(self.db)
         self.token = self.settings.install_token()
         self.engines = EngineCatalog([ClaudeEngine(), CodexEngine()], self.settings)
+        self.harness = Harness(self.engines, RoleRegistry(), RunRepository(self.db), self.settings, self.paths)
         self.app = self._flask()
         self._server = None
 

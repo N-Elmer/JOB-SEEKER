@@ -49,7 +49,11 @@ package "src/model" {
     +version
     +restore()
   }
-  class Run
+  class Run {
+    +status
+    +trigger
+    +finish(status, error)
+  }
 }
 
 package "src/database" {
@@ -106,15 +110,23 @@ package "src/agent/LLM" {
 }
 
 package "src/agent/harness" {
-  class Role
-  class RoleRegistry
+  class Role {
+    +tools
+    +timeout
+    +prompt
+    +schema
+  }
+  class RoleRegistry {
+    +get(name): Role
+  }
   class AgentRun {
-    +start()
-    +events()
+    +execute(): output
     +cancel()
   }
   class Harness {
-    +run(role, payload): AgentRun
+    +run(role, task, background): (Run, output)
+    +cancel(run_id)
+    +budget_left(): int
   }
   class ApprovalService {
     +approve(job, tailoring, answers): Approval
@@ -248,6 +260,8 @@ EngineCatalog --> SettingsRepository : choices
 EngineCatalog ..> Choice
 Engine ..> Model
 Harness ..> AgentRun : creates
+Harness --> RunRepository : records
+AgentRun --> Run : finishes
 AgentRun --> Engine
 AgentRun ..> RunEvent
 AgentRun ..> McpServer : launches for the role

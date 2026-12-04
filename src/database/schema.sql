@@ -221,8 +221,9 @@ CREATE TABLE IF NOT EXISTS decision (
 CREATE TABLE IF NOT EXISTS run (
     id INTEGER PRIMARY KEY,
     role TEXT NOT NULL, engine TEXT NOT NULL, model TEXT, effort TEXT,
+    trigger TEXT NOT NULL CHECK (trigger IN ('user', 'background')),
     started TEXT NOT NULL, ended TEXT,
-    status TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('running', 'ok', 'failed', 'stopped', 'timeout', 'cancelled')),
     log_path TEXT NOT NULL,
     job_id INTEGER REFERENCES job(id),
     error TEXT
