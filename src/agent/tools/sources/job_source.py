@@ -83,6 +83,7 @@ class JobSource(ABC):
     takes_query: bool = False  # a job board searched with a job title instead of read whole
     min_hours: float = 6  # ponytail: the least time between two reads; the scheduler keeps it (D6)
     patterns: tuple[str, ...] = ()  # careers page URLs that name a board: one group, the board
+    guessable: bool = True  # an ATS whose board can be guessed from a company's name (D2's probe)
 
     def __init__(self, fetcher: Fetcher):
         self.fetcher = fetcher
@@ -94,6 +95,11 @@ class JobSource(ABC):
             if m:
                 return m.group(1)
         return None
+
+    def describe(self, posting: Posting) -> Posting:
+        """The posting with what its list leaves out (the description, the employer), for sources whose
+        list is short; called once per new job, by the intake. Most sources give it all at once."""
+        return posting
 
     @abstractmethod
     def fetch(self, board: str = "") -> list[Posting]:

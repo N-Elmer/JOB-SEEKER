@@ -14,17 +14,24 @@ Terms read 2026-12-05; every source in use needs no key or account (decided with
 | Greenhouse | ATS | `https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true` | [docs](https://docs.greenhouse.io/job-board.html): public, for building careers pages; no terms on third-party reading | unstated rate limits; `content` is HTML escaped once more |
 | Ashby | ATS | `https://api.ashbyhq.com/posting-api/job-board/{name}` | [docs](https://developers.ashbyhq.com/docs/public-job-posting-api): public, for careers pages; customer terms bar overburdening | robots.txt answers 401 (the API's login wall); skip `isListed: false` |
 | Workable | ATS | `https://apply.workable.com/api/v1/widget/accounts/{account}?details=true` | [help](https://help.workable.com/hc/en-us/articles/115012771647): "public endpoints" for published jobs | robots.txt allows all |
+| Oracle Recruiting Cloud | ATS | `https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?...finder=findReqs;siteNumber={site},limit=25,offset=N,sortBy=POSTING_DATES_DESC`; each job's text from `recruitingCEJobRequisitionDetails?...finder=ById;Id="{id}",siteNumber={site}` | [REST docs](https://docs.oracle.com/en/cloud/saas/human-resources/farws/op-recruitingcejobrequisitions-get.html); no terms on reading | no robots.txt on the customer hosts (404); one request per new job for its description |
+| Teamtailor | ATS | `https://{careers site}/jobs.rss` (linked from each careers page) | [terms](https://www.teamtailor.com/en/terms-and-conditions/): nothing on automated reading | careers sites' robots.txt: `ai-train=no, ai-input=yes`; nothing used for training |
 | Remotive | job board | `https://remotive.com/api/remote-jobs` | [API](https://github.com/remotive-com/remote-jobs-api): shared so developers "can share our jobs further"; not to other job sites | at most 4 reads a day; link to the job and name Remotive; jobs 24 h late |
 | Arbeitnow | job board | `https://www.arbeitnow.com/api/job-board-api?page=N` (300 a page) | [terms](https://www.arbeitnow.com/terms): free for personal, non-commercial use | link back |
 | Remote OK | job board | `https://remoteok.com/api` (item 0 is its legal notice) | the notice: link back (followed) and name Remote OK | robots.txt `use=reference` |
 | Himalayas | job board | `https://himalayas.app/jobs/api/search?q=&page=` (20 a page; 120,000 jobs in all) | [docs](https://himalayas.app/docs/remote-jobs-api): keyless with a shared allowance; not to other job sites | credit with a link; apply through its link |
 | Jobicy | job board | `https://jobicy.com/api/jobs?count=100` | [feed terms](https://jobicy.com/jobs-rss-feed): store, cache, process; AI analysis allowed | credit with a link; at most hourly |
+| Dubai Careers | job board (UAE, Dubai Government) | `POST https://jobs.dubaicareers.ae/careersection/rest/jobboard/searchjobs?lang=en&portal=40505100456` (Taleo; a JSON search body with `KEYWORD`, 25 a page; header `tz: GMT+04:00` or HTTP 500); each job's page `jobdetail.ftl?job={contestNo}` for its description and hiring entity | [terms](https://dubaicareers.ae/en/Pages/TermsConditions.aspx) (a privacy page): nothing on automated access; the footer forbids reproducing the site, which the app does not | no robots.txt; about 280 jobs, searched by job title; the list's third column says who may apply ("UAE Only": UAE nationals; "All Nationalities (Priority for UAE National)") |
 | JobTech | job board (Sweden) | `https://jobsearch.api.jobtechdev.se/search?q=&limit=100&sort=pubdate-desc` (42,500 ads; searched by job title) | [open data](https://data.arbetsformedlingen.se/dataset/job-ads/): "Ads are licensed under CC0", public, no key; bulk copies through its Stream API, not search | no robots.txt (404); 429 when too fast, no number given; ads mostly in Swedish; `employer` may hold a contact's email and phone, not kept |
 
 Left out: SmartRecruiters (its API host's robots.txt allows only one named crawler); We Work
 Remotely (its API terms appear to forbid storing); The Muse (its [terms](https://www.themuse.com/user/terms):
 users may not "Run any bots, spiders, scrapers, web crawlers, indexing agents, or other software to
-aggregate or browse our Services"; its public API answers 404 since); Adzuna (key; later); LinkedIn, Indeed and Glassdoor (excluded
+aggregate or browse our Services"; its public API answers 404 since); in the UAE (checked
+2026-12-05, see below) the federal iRecruitment portal (robots.txt `Disallow: /`), Bayt (robots.txt
+disallows its job lists), Naukrigulf and Drjobpro (terms forbid robots and scrapers), RemoteDXB (its
+terms forbid scraping, though it offers a feed: only if its owner says the feed is meant for this),
+SAP SuccessFactors' shared hosts (robots.txt `Disallow: /`); Adzuna (key; later); LinkedIn, Indeed and Glassdoor (excluded
 by contract 4). Company career sites without an ATS: the "careers" source and the discover role
 (D2), with robots.txt per site and a polite rate.
 
@@ -32,6 +39,23 @@ Live on 2026-12-05 (counts only): Lever's demo board 10 postings, Ashby's own 72
 board 190, Workable's own 1, Arbeitnow 900 (3 pages), Remote OK 100, Himalayas 40 for one job title,
 Jobicy 100; nearly all with a description. JobTech, added the same day: 100 for one job title, all
 with a description.
+
+## Job data in the UAE (2026-12-05)
+
+The UAE has no open job data like Sweden's JobTech: no open licence and no documented public jobs
+API. Checked: the federal government's iRecruitment portal (robots.txt forbids all), Dubai Careers
+(used), Abu Dhabi's TAMM and Nafis (need a UAE Pass account), MOHRE (sends to the federal
+portal), bayanat.ae, the FCSC and Dubai Data (workforce statistics, no vacancies). Large UAE
+employers use Oracle Recruiting Cloud, Teamtailor, Workday, SAP SuccessFactors, SmartRecruiters,
+Lever and Avature: Oracle and Teamtailor were added (a company's careers page or website in the
+watchlist finds them); Workday's endpoint answers with a "Security Check" page (no feed in
+practice); SuccessFactors' shared hosts and SmartRecruiters' API forbid robots. Personio (an XML
+feed per company) and Zoho Recruit (RSS) allow reading but were not seen at UAE employers; Recruitee
+needs a token from February 2027. Regional boards: Bayt, Naukrigulf and Drjobpro say no; GulfTalent
+and Dubizzle have no feed. Live: Dubai Careers 22 jobs for one job title (each described: 3,500 to
+4,000 characters and the hiring entity); one bank's Oracle board 27 jobs (5,000 to 8,000
+characters each); one group's Teamtailor feed 100 jobs; the finder found both employers' feeds from
+their own websites.
 
 ## Company careers pages (D2)
 

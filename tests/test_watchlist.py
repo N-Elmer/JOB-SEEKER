@@ -55,7 +55,7 @@ def pages(base):
 
 
 def fake_sources(fetcher, base):
-    sources = {cls.name: cls(fetcher) for cls in ATS}
+    sources = {cls.name: cls(fetcher) for cls in ATS if cls.guessable}
     for s in sources.values():
         s.api = {"": base + f"/{s.name}/{{board}}", "eu": base + "/eu/{board}"} if isinstance(s.api, dict) \
             else base + f"/{s.name}/{{board}}"

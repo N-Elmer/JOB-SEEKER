@@ -100,4 +100,6 @@ near-duplicate rule proved too loose and was tightened. 79 tests (11 live). Next
 role). D5 done: the match role (8 jobs a run, the CV without name or contact lines; score, reasons,
 gaps, ghost, scam and location flags; scored or archived under the user's bar), checked live on
 both CLIs with invented jobs and end to end on real job boards. 82 tests (12 live). Next: D6
-(scheduler, Inbox, notifications).
+(scheduler, Inbox, notifications). UAE sources, asked by the user: Dubai Careers, Oracle Recruiting
+Cloud and Teamtailor added (with a describe step for sources whose list is short); the rest of the
+UAE's job sites checked and left out with their reasons. 84 tests (12 live).

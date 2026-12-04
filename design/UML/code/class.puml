@@ -206,6 +206,7 @@ package "src/agent/tools" {
     +terms_url, terms_checked_on, attribution
     +board_from_url(url)
     +fetch(board): Posting list
+    +describe(posting): for a short list
   }
   class GreenhouseSource
   class LeverSource
@@ -217,6 +218,9 @@ package "src/agent/tools" {
   class HimalayasSource
   class JobicySource
   class JobTechSource
+  class DubaiCareersSource
+  class OracleSource
+  class TeamtailorSource
   class CareersPageSource {
     +page(url) / postings(markup, url): JSON-LD
   }
@@ -356,6 +360,10 @@ JobSource <|-- RemoteOkSource
 JobSource <|-- HimalayasSource
 JobSource <|-- JobicySource
 JobSource <|-- JobTechSource
+JobSource <|-- DubaiCareersSource
+JobSource <|-- OracleSource
+JobSource <|-- TeamtailorSource
+JobIntake --> JobSource : describe(new posting)
 JobSource <|-- CareersPageSource
 JobSource --> Fetcher : one request per 3 s per host
 JobSource ..> Posting : fetch(board)

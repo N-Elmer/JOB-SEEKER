@@ -36,8 +36,9 @@ Jobs are read from public feeds whose terms do not forbid it, and from companies
 pages as each site's robots.txt allows, and each job keeps its source and original
 link. The job boards ask for credit, which the app gives next to each job: Remotive, Arbeitnow,
 Remote OK, Himalayas and Jobicy. JobTech's ads are Arbetsförmedlingen's open data under CC0
-(credited all the same). Company job boards are read through the public endpoints of
-Greenhouse, Lever, Ashby and Workable. Each source's terms URL and the date they were checked are
+(credited all the same). Dubai Careers is the Dubai Government's jobs portal, credited with a
+link to each job. Company job boards are read through the public endpoints of Greenhouse, Lever,
+Ashby, Workable, Oracle Recruiting Cloud and Teamtailor. Each source's terms URL and the date they were checked are
 in the app's source register (Settings, Job sources).
 
 Claude Code, Codex, Google Chrome, LibreOffice, Thunderbird, Ollama, Telegram and the job sources

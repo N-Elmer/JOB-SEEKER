@@ -39,9 +39,14 @@ class Fetcher:
             self._next[host] = at + self.interval
         time.sleep(max(0, at - now))
 
-    def _raw(self, url: str) -> bytes:
+    def _raw(self, url: str, body: dict | None = None, extra: dict | None = None) -> bytes:
+        """GET, or POST `body` as JSON (a search some boards take only that way; it changes nothing).
+        `extra`: headers a source needs (its API answers 500 without them)."""
         self._wait(urlparse(url).netloc)
-        req = urllib.request.Request(url, headers={"User-Agent": self.user_agent, "Accept": "application/json, */*"})
+        headers = {"User-Agent": self.user_agent, "Accept": "application/json, */*", **(extra or {})}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(url, json.dumps(body).encode() if body is not None else None, headers)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as res:
                 data = res.read(MAX_BYTES + 1)
@@ -71,13 +76,13 @@ class Fetcher:
         parser = self._robots[root]
         return parser is None or parser.can_fetch(self.user_agent, url)
 
-    def get(self, url: str, robots: bool = True) -> bytes:
+    def get(self, url: str, robots: bool = True, body: dict | None = None, extra: dict | None = None) -> bytes:
         if robots and not self.allowed(url):
             raise FetchError(f"{url}: robots.txt does not allow it")
-        return self._raw(url)
+        return self._raw(url, body, extra)
 
-    def json(self, url: str, robots: bool = True):
+    def json(self, url: str, robots: bool = True, body: dict | None = None, extra: dict | None = None):
         try:
-            return json.loads(self.get(url, robots))
+            return json.loads(self.get(url, robots, body, extra))
         except ValueError as e:
             raise FetchError(f"{url}: the answer is not JSON") from e

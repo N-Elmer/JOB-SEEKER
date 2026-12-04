@@ -82,7 +82,7 @@ class JobSeeker:
         self.source_register.sync(self.sources.values())
         self.watchlist = Watchlist(CompanyRepository(self.db), CareersFinder(self.fetcher, self.sources), self.sources,
                                    self.source_register, self.harness, self.profiles, self.settings,
-                                   JobIntake(self.jobs, self.vectors, self.profiles, self.source_register))
+                                   JobIntake(self.jobs, self.vectors, self.profiles, self.source_register, self.sources))
         self.matcher = Matcher(self.harness, self.jobs, self.profiles)
         self.app = self._flask()
         self._server = None

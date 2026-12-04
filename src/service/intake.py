@@ -21,7 +21,8 @@ from collections import Counter
 from difflib import SequenceMatcher
 
 from src.agent.LLM.ollama_client import OllamaError
-from src.agent.tools.sources.job_source import Posting
+from src.agent.tools.sources.fetcher import FetchError
+from src.agent.tools.sources.job_source import JobSource, Posting
 from src.agent.tools.vector_store import VectorStore
 from src.database.job_repository import JobRepository
 from src.database.profile_repository import ProfileRepository
@@ -42,18 +43,30 @@ PLACE, OFF_TOPIC, SAME = "not in your search locations", "far from your CV and s
 
 
 class JobIntake:
-    def __init__(self, jobs: JobRepository, vectors: VectorStore, profiles: ProfileRepository, register: SourceRepository):
+    def __init__(self, jobs: JobRepository, vectors: VectorStore, profiles: ProfileRepository, register: SourceRepository,
+                 sources: dict[str, JobSource] | None = None):
+        """`sources` by name: a new job from a source with a short list is described by it first."""
         self.jobs, self.vectors, self.profiles, self.register = jobs, vectors, profiles, register
+        self.sources = sources or {}
 
     def ingest(self, postings: list[Posting], company: Company | None = None) -> dict:
         """Store the new ones and prefilter them. Returns {"seen", "new", "kept", "filtered":
         {"place" | "duplicate" | "off_topic": n}, "similarity": bool}; the jobs it kept are `discovered`, best first."""
         searches = [s for s in self.profiles.searches() if s.active]
         new: list[Job] = []
+        made = lambda p: Job.from_posting(p, self.register.id_of(p.source), company.id if company else None,  # noqa: E731
+                                          company.name if company else None)
         for p in postings:
-            job = Job.from_posting(p, self.register.id_of(p.source), company.id if company else None,
-                                   company.name if company else None)
-            if not self.jobs.known(job, own_url=p.url != p.board):
+            own_url = p.url != p.board
+            if self.jobs.known(made(p), own_url):
+                continue
+            if p.source in self.sources:
+                try:
+                    p = self.sources[p.source].describe(p)  # once: next time its address finds it
+                except FetchError:
+                    pass  # ponytail: kept without its details; the match role sees a short job
+            job = made(p)
+            if not self.jobs.known(job, own_url):
                 new.append(self.jobs.add(job))
         if searches:
             for j in new:

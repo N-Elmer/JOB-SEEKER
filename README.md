@@ -25,8 +25,9 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
 ## What it does
 
 - **Searches by itself, on a schedule,** in the job boards of companies you choose (Greenhouse,
-  Lever, Ashby, Workable, or their own career sites) and in public job boards with open feeds
-  (Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, JobTech). Only sources whose terms and robots.txt do
+  Lever, Ashby, Workable, Oracle Recruiting Cloud, Teamtailor, or their own career sites) and in
+  public job boards with open feeds (Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, JobTech,
+  Dubai Careers). Only sources whose terms and robots.txt do
   not forbid automated access and that need no account or key: no LinkedIn, Indeed or Glassdoor.
 - **Scores each match** with its reasons and your gaps, and flags ghost and scam postings.
 - **Tailors your CV honestly.** It reorders, rephrases and emphasises your own experience, never

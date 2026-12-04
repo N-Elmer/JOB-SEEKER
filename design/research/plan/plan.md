@@ -975,6 +975,12 @@ does nothing visible (it hands over to the invisible instance). So, around each 
   silence in the terms is not a no. Greenhouse, Ashby and Workable stay on for that reason.
 - 2026-12-05: under that rule, JobTech joins (CC0 open data); The Muse stays out (its terms say no
   to bots and scrapers).
+- 2026-12-05, asked by the user: job data in the UAE. Dubai Careers (Dubai Government's portal)
+  joins as a job board searched by job title, and Oracle Recruiting Cloud and Teamtailor as company
+  boards for the watchlist (used by large UAE employers). A source whose list is short describes
+  each new job with one more request (`JobSource.describe`, called once by the intake). Out: the
+  federal portal, Bayt, Naukrigulf, Drjobpro, RemoteDXB (terms or robots.txt say no); TAMM and
+  Nafis (account). Details in the [reference](../reference/README.md#job-data-in-the-uae-2026-12-05).
 - 2026-11-30: mail is settled by header rules, then local signals through Ollama for everything
   the rules cannot settle; the cloud AI sees a job-related message only by the user's setting
   (contract 5). Ollama is optional; without it, header rules only.

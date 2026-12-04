@@ -12,9 +12,9 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from src.agent.tools.sources.ats import ATS, AshbySource, GreenhouseSource, LeverSource, WorkableSource
-from src.agent.tools.sources.boards import (BOARDS, ArbeitnowSource, HimalayasSource, JobicySource, JobTechSource,
-                                            RemoteOkSource, RemotiveSource)
+from src.agent.tools.sources.ats import ATS, AshbySource, GreenhouseSource, LeverSource, OracleSource, TeamtailorSource, WorkableSource
+from src.agent.tools.sources.boards import (BOARDS, ArbeitnowSource, DubaiCareersSource, HimalayasSource, JobicySource,
+                                            JobTechSource, RemoteOkSource, RemotiveSource)
 from src.agent.tools.sources.fetcher import Fetcher, FetchError
 from src.agent.tools.sources.job_source import html_to_text
 from src.database.database import Database
@@ -31,7 +31,17 @@ class Fake(BaseHTTPRequestHandler):
 
     def do_GET(self):
         Fake.hits.append((time.monotonic(), self.path, self.headers.get("User-Agent")))
-        status, body = Fake.routes.get(self.path, (404, "not found"))
+        self.answer(Fake.routes.get(self.path, (404, "not found")))
+
+    def do_POST(self):
+        """A search sent as JSON; routed by path and the body's page, with the headers it came with."""
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        Fake.hits.append((time.monotonic(), self.path, self.headers.get("User-Agent"), body,
+                          {k.lower(): v for k, v in self.headers.items()}))
+        self.answer(Fake.routes.get(f"POST {self.path} {body.get('pageNo')}", (404, "not found")))
+
+    def answer(self, route):
+        status, body = route
         data = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body)).encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(data)))
@@ -172,11 +182,60 @@ class AdapterTest(FakeServer):
                                     "https://boards.greenhouse.io/embed/job_board?for=example": "example"},
                  LeverSource: {"https://jobs.lever.co/example/abc": "example", "https://jobs.eu.lever.co/example": "eu:example"},
                  AshbySource: {"https://jobs.ashbyhq.com/Example.co/uuid": "Example.co"},
-                 WorkableSource: {"https://apply.workable.com/example/": "example", "https://example.workable.com/jobs/1": "example"}}
+                 WorkableSource: {"https://apply.workable.com/example/": "example", "https://example.workable.com/jobs/1": "example"},
+                 OracleSource: {"https://abcd.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/7":
+                                "abcd.fa.em2.oraclecloud.com/CX_1"},
+                 TeamtailorSource: {"https://example.teamtailor.com/jobs": "example.teamtailor.com",
+                                    "https://careers.example.com/jobs.rss": "careers.example.com"}}
         for cls, urls in cases.items():
             for url, board in urls.items():
                 self.assertEqual(cls.board_from_url(url), board, url)
             self.assertIsNone(cls.board_from_url("https://careers.example.com/jobs"))
+
+    def test_sources_with_a_short_list_describe_each_job(self):
+        """Oracle and Dubai Careers give a short list and one more request per new job; Teamtailor's RSS."""
+        host = self.base.removeprefix("http://")
+        Fake.routes = {
+            "/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations"
+            "&finder=findReqs;siteNumber=CX_1,limit=25,offset=0,sortBy=POSTING_DATES_DESC": (200, {"items": [{"TotalJobsCount": 1, "requisitionList": [
+                {"Id": "71", "Title": "Platform engineer", "PrimaryLocation": "Example City", "WorkplaceTypeCode": "ORA_HYBRID",
+                 "PostedDate": "2026-12-01", "ShortDescriptionStr": ""}]}]}),
+            "/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%2271%22,siteNumber=CX_1":
+                (200, {"items": [{"ExternalDescriptionStr": DESC, "ExternalQualificationsStr": "<ul><li>Python</li></ul>"}]}),
+            "/jobs.rss": (200, '<?xml version="1.0"?><rss xmlns:tt="https://teamtailor.com/locations"><channel><item>'
+                               '<title>Store manager</title><description>' + DESC.replace("&", "&amp;").replace("<", "&lt;") + '</description>'
+                               '<pubDate>Fri, 04 Dec 2026 13:31:14 +0400</pubDate><link>https://careers.example.com/jobs/1-store</link>'
+                               '<remoteStatus>none</remoteStatus><guid>tt-1</guid><company_name>Example Group</company_name><tt:locations>'
+                               '<tt:location><tt:city>Example City</tt:city><tt:country>Exampleland</tt:country></tt:location>'
+                               '</tt:locations></item></channel></rss>'),
+            "POST /dc 1": (200, {"pagingData": {"pageSize": 25, "totalCount": 1}, "requisitionList": [
+                {"jobId": "5", "contestNo": "26000005", "column": ["Data engineer", "30/11/2026", "UAE Only"]}]}),
+            "/dc/26000005": (200, '<input type="hidden" id="initialHistory" value="ftlx0!|!x!|!!*!%3Cp%3EBuild invented %26amp; '
+                                  'tested services.%3C/p%3E!|!!*!%3Cp%3EBuild invented %26amp; tested services.%3C/p%3E!|!Technology!|!'
+                                  'Technology!|!Example Authority!|!Example Authority!|!Bachelor"/>'),
+        }
+        oracle = OracleSource(Fetcher(interval=0))
+        oracle.scheme = "http"
+        [p] = oracle.fetch(f"{host}/CX_1")
+        self.assertEqual((p.external_id, p.title, p.remote, p.url), ("71", "Platform engineer", False, f"{self.base}/hcmUI/CandidateExperience/en/sites/CX_1/job/71"))
+        self.assertIn("Build invented & tested services.\n\n- Python", oracle.describe(p).description)
+        tt = TeamtailorSource(Fetcher(interval=0))
+        tt.scheme = "http"
+        [p] = tt.fetch(host)
+        self.assertEqual((p.external_id, p.title, p.company, p.location, p.remote, p.posted_at[:10]),
+                         ("tt-1", "Store manager", "Example Group", "Example City, Exampleland", False, "2026-12-04"))
+        self.assertIn("Build invented & tested services.", p.description)
+        dc = DubaiCareersSource(Fetcher(interval=0))
+        dc.api, dc.page = self.base + "/dc", self.base + "/dc/{no}"
+        self.assertEqual(dc.fetch(""), [])  # no title, no search
+        [p] = dc.fetch("data engineer")
+        self.assertEqual((p.title, p.posted_at, p.description, p.url), ("Data engineer", "2026-11-30", "Open to: UAE nationals only",
+                                                                       self.base + "/dc/26000005"))
+        sent = Fake.hits[-1]
+        self.assertEqual((sent[3]["fieldData"]["fields"]["KEYWORD"], sent[4].get("tz")), ("data engineer", "GMT+04:00"))
+        d = dc.describe(p)
+        self.assertEqual(d.company, "Example Authority")
+        self.assertEqual(d.description, "Open to: UAE nationals only\n\nBuild invented & tested services.")
 
     def test_register_keeps_the_users_switch(self):
         db = Database(Paths(Path(self.tmp.name) / "data").create().db).migrate()
@@ -184,10 +243,10 @@ class AdapterTest(FakeServer):
         sources = [cls(Fetcher()) for cls in (*ATS, *BOARDS)]
         reg.sync(sources)
         rows = {r["name"]: r for r in reg.all()}
-        self.assertEqual(set(rows), {"greenhouse", "lever", "ashby", "workable", "remotive", "arbeitnow", "remoteok", "himalayas", "jobicy",
-                                     "jobtech"})
+        self.assertEqual(set(rows), {"greenhouse", "lever", "ashby", "workable", "oracle", "teamtailor", "remotive", "arbeitnow",
+                                     "remoteok", "himalayas", "jobicy", "jobtech", "dubaicareers"})
         self.assertTrue(all(r["terms_url"].startswith("https://") and r["terms_checked_on"] and r["enabled"] for r in rows.values()))
-        self.assertTrue(all(rows[n]["attribution"] for n in ("remotive", "arbeitnow", "remoteok", "himalayas", "jobicy", "jobtech")))
+        self.assertTrue(all(rows[n]["attribution"] for n in ("remotive", "arbeitnow", "remoteok", "himalayas", "jobicy", "jobtech", "dubaicareers")))
         self.assertTrue(reg.set_enabled("remoteok", False))
         reg.sync(sources)  # a restart refreshes the terms, keeps the switch
         self.assertFalse({r["name"]: r for r in reg.all()}["remoteok"]["enabled"])

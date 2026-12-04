@@ -180,6 +180,8 @@ class CareersFinder:
         found = []
         for slug in dict.fromkeys(s for s in ("".join(words), "-".join(words)) if s):
             for n, source in self.ats.items():
+                if not source.guessable:
+                    continue
                 try:
                     postings = source.fetch(slug)
                 except FetchError:

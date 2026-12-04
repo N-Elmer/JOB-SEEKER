@@ -125,6 +125,28 @@ class IntakeTest(unittest.TestCase):
         self.assertEqual((j.company, j.company_id), ("Example Corp", db_company.id))
 
 
+class DescribeOnce(unittest.TestCase):
+    def test_a_short_list_is_described_once_per_new_job(self):
+        calls = []
+
+        class Short:
+            def describe(self, p):
+                calls.append(p.url)
+                return Posting(p.source, p.board, p.external_id, p.url, p.title, "Example Authority", p.location, p.remote,
+                               p.posted_at, "Python backend services.")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Database(Paths(Path(tmp) / "data").create().db).migrate()
+            jobs = JobRepository(db)
+            intake = JobIntake(jobs, VectorStore(db, FakeOllama(), lambda: "fake"), ProfileRepository(db), SourceRepository(db),
+                               {"dubaicareers": Short()})
+            p = posting("Data engineer", None, "Dubai", "Open to: all", "https://jobs.example.com/dc/1", "dubaicareers")
+            intake.ingest([p])
+            intake.ingest([p])  # read again: known by its address, not described again
+            self.assertEqual(calls, ["https://jobs.example.com/dc/1"])
+            self.assertEqual(jobs.recent()[0].company, "Example Authority")
+
+
 class MigrationTest(unittest.TestCase):
     def test_older_job_table_gets_the_new_columns(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -6,8 +6,11 @@ searched with the user's job titles (`query`)."""
 
 from __future__ import annotations
 
+import html
+import re
+from dataclasses import replace
 from datetime import datetime, timezone
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode
 
 from src.agent.tools.sources.job_source import JobSource, Posting, html_to_text
 
@@ -125,4 +128,58 @@ class JobTechSource(JobSource):
         return out
 
 
-BOARDS = (RemotiveSource, ArbeitnowSource, RemoteOkSource, HimalayasSource, JobicySource, JobTechSource)
+class DubaiCareersSource(JobSource):
+    """Dubai Government's jobs portal (its entities' openings, on Taleo), searched with the user's job
+    titles. Its list gives the title, the date and who may apply; each new job is described from its
+    page (the description and the hiring entity), one request each."""
+    name, label, kind = "dubaicareers", "Dubai Careers", "api"
+    terms_url, terms_checked_on = "https://dubaicareers.ae/en/Pages/TermsConditions.aspx", CHECKED
+    attribution = "Dubai Government's jobs portal; link to the job on Dubai Careers"
+    takes_query = True
+    api = "https://jobs.dubaicareers.ae/careersection/rest/jobboard/searchjobs?lang=en&portal=40505100456"
+    page = "https://jobs.dubaicareers.ae/careersection/dubaicareers/jobdetail.ftl?job={no}&lang=en"
+    pages = 4  # 100 results per job title
+    place = "Dubai, United Arab Emirates (UAE)"
+
+    @staticmethod
+    def _open_to(value: str) -> str:
+        return "UAE nationals only" if value.strip() == "UAE Only" else value.strip()
+
+    def fetch(self, query: str = "") -> list[Posting]:
+        if not query:
+            return []  # searched with a job title, like the other large boards
+        out = []
+        for page in range(1, self.pages + 1):
+            body = {"multilineEnabled": False, "sortingSelection": {"sortBySelectionParam": "3", "ascendingSortingOrder": "false"},
+                    "fieldData": {"fields": {"KEYWORD": query, "LOCATION": ""}, "valid": True},
+                    "filterSelectionParam": {"searchFilterSelections": []},
+                    "advancedSearchFiltersSelectionParam": {"searchFilterSelections": []}, "pageNo": page}
+            data = self.fetcher.json(self.api, self.robots, body, {"tz": "GMT+04:00"})  # its time zone, or HTTP 500
+            jobs = data.get("requisitionList") or []
+            for j in jobs:
+                col = j.get("column") or []
+                day, month, year = (col[1].split("/") + ["", "", ""])[:3] if len(col) > 1 else ("", "", "")
+                out.append(Posting(self.name, "", str(j["jobId"]), self.page.format(no=j["contestNo"]), col[0] if col else "",
+                                   None, self.place, None, f"{year}-{month}-{day}" if year else None,
+                                   f"Open to: {self._open_to(col[2])}" if len(col) > 2 else ""))
+            if len(jobs) < (data.get("pagingData") or {}).get("pageSize", 25):
+                break
+        return [p for p in out if p.title]
+
+    def describe(self, posting: Posting) -> Posting:
+        """ponytail: Taleo keeps the page's data in one field split by "!|!": the description parts
+        start with "!*!", and the hiring entity is the third value after them; re-check if it moves."""
+        markup = self.fetcher.get(posting.url, self.robots).decode("utf-8", "replace")
+        m = re.search(r'id="initialHistory"[^>]*value="([^"]*)"', markup)
+        if not m:
+            return posting
+        parts = html.unescape(m.group(1)).split("!|!")
+        at = [i for i, p in enumerate(parts) if p.startswith("!*!")]
+        if not at:
+            return posting
+        text = "\n\n".join(dict.fromkeys(html_to_text(unquote(parts[i][3:]).replace("\\:", ":")) for i in at))
+        entity = unquote(parts[at[-1] + 3]).strip() if len(parts) > at[-1] + 3 else ""
+        return replace(posting, company=entity or posting.company, description=f"{posting.description}\n\n{text}".strip())
+
+
+BOARDS = (RemotiveSource, ArbeitnowSource, RemoteOkSource, HimalayasSource, JobicySource, JobTechSource, DubaiCareersSource)
