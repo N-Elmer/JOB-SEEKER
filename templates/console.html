@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Console · Job Seeker{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='CSS/console.css') }}">
+  <script type="module" src="{{ url_for('static', filename='JS/console.js') }}"></script>
+{% endblock %}
+{% block main %}
+<div class="console">
+  <section class="runs" aria-labelledby="runs-title">
+    <div class="bar">
+      <h1 id="runs-title">Runs</h1>
+      <button type="button" data-engine="claude">Test Claude Code</button>
+      <button type="button" data-engine="codex">Test Codex</button>
+    </div>
+    <p class="note" id="note" role="status"></p>
+    <ul id="runs"></ul>
+  </section>
+  <section class="run" aria-labelledby="run-title">
+    <div class="bar">
+      <h2 id="run-title">Choose a run</h2>
+      <span class="status" id="run-status"></span>
+      <label><input type="checkbox" id="raw"> Raw</label>
+      <button type="button" id="cancel" hidden>Cancel</button>
+    </div>
+    <ol id="events" aria-live="polite"></ol>
+  </section>
+</div>
+{% endblock %}

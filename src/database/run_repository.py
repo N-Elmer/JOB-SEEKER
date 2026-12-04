@@ -37,3 +37,8 @@ class RunRepository:
         with self.db.connect() as con:
             return con.execute("SELECT COUNT(*) FROM run WHERE trigger = 'background' AND started >= ?",
                                (since_iso,)).fetchone()[0]
+
+    def recent(self, limit: int = 50) -> list[Run]:
+        with self.db.connect() as con:
+            rows = con.execute("SELECT * FROM run ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [Run(**dict(r)) for r in rows]

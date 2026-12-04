@@ -1,6 +1,6 @@
 # Software Development Life Cycle
 
-Updated: 2026-12-04. This file owns the process and the current checkpoint. Tasks live in
+Updated: 2026-12-05. This file owns the process and the current checkpoint. Tasks live in
 [the plan](../plan/plan.md); the rules that bind every change live in
 [the contracts](../plan/contracts.md).
 
@@ -69,4 +69,7 @@ F2 done: engine detection, models and efforts from each CLI (Claude Code's
 `--help`, Codex's `debug models`), the choice per role with Claude Code as default and fallback
 to the other CLI; 15 tests green (3 of them live, with JOBSEEKER_LIVE=1). F3 done: the harness runs a role in an isolated CLI session with the watchdog,
 logs every line, times out, cancels, keeps the background budget and validates output; the check
-role passed live on Claude Code and Codex. 26 tests (4 live). Next: F4 (console page).
+role passed live on Claude Code and Codex. 26 tests (4 live). 2026-12-05: F4 done: the Console
+page (runs list, replay, live stream over server-sent events, readable or raw, cancel, a test
+button per CLI), the JSON API and the shared page look; a live Claude Code check through the API
+passed. 30 tests (4 live). Next: F5 (tray, autostart, Settings).

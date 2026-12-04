@@ -53,8 +53,9 @@ sample of real mail, which added a local judge model; no email about your own ap
 and no wrong cloud pass on fresh mail), and the local embedding model (S8). Phase 0 is complete. The app
 itself is being built: so far it starts, keeps its database in `data/` and accepts changes only
 from its own pages (F1), finds your Claude Code and Codex with their models and effort levels
-(F2), and runs an agent role in an isolated, watched session (F3).
-Next: S7 on a labelled sample of your own mail, then embeddings (S8). Nothing runs as an app yet.
+(F2), runs an agent role in an isolated, watched session (F3), and shows every run live or
+replayed on the Console page, with buttons to test each CLI (F4). Next: the tray icon, starting
+with your computer and the Settings page (F5).
 
 ## Requirements
 
@@ -75,7 +76,7 @@ python3 -m venv --system-site-packages venv   # to see the system's GTK bindings
 . venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.sample .env                           # optional: port and data folder
-python app.py                                 # then open http://127.0.0.1:8765/
+python app.py                                 # then open http://127.0.0.1:8765/ (the Console)
 python -m unittest discover -v -s tests -t .  # the tests, on invented data
 ```
 

@@ -12,9 +12,10 @@ from __future__ import annotations
 import hmac
 import logging
 
-from flask import Flask, abort, jsonify, request
+from flask import Flask, abort, request
 from werkzeug.serving import make_server
 
+from src.API.api_blueprint import ApiBlueprint
 from src.agent.LLM.engine import ClaudeEngine, CodexEngine
 from src.agent.LLM.engine_catalog import EngineCatalog
 from src.agent.harness.harness import Harness
@@ -22,7 +23,9 @@ from src.agent.harness.role import RoleRegistry
 from src.database.database import Database
 from src.database.paths import ROOT, Paths
 from src.database.run_repository import RunRepository
+from src.controller.console_controller import ConsoleController
 from src.database.settings_repository import SettingsRepository
+from src.service.event_hub import EventHub
 
 HOST = "127.0.0.1"
 TOKEN_HEADER = "X-Job-Seeker-Token"
@@ -38,14 +41,17 @@ class JobSeeker:
         self.settings = SettingsRepository(self.db)
         self.token = self.settings.install_token()
         self.engines = EngineCatalog([ClaudeEngine(), CodexEngine()], self.settings)
-        self.harness = Harness(self.engines, RoleRegistry(), RunRepository(self.db), self.settings, self.paths)
+        self.hub = EventHub()
+        self.harness = Harness(self.engines, RoleRegistry(), RunRepository(self.db), self.settings, self.paths,
+                               listener=self.hub.publish)
         self.app = self._flask()
         self._server = None
 
     def _flask(self) -> Flask:
         app = Flask(__name__, template_folder=str(ROOT / "templates"), static_folder=str(ROOT / "static"))
         app.before_request(self._guard)
-        app.add_url_rule("/api/health", "health", lambda: jsonify(status="ok"))
+        app.register_blueprint(ApiBlueprint(self.harness, self.hub).blueprint)
+        app.register_blueprint(ConsoleController(self.token).blueprint)
         return app
 
     def _guard(self):

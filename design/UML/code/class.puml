@@ -125,7 +125,10 @@ package "src/agent/harness" {
   }
   class Harness {
     +run(role, task, background): (Run, output)
+    +start(role, task): run_id
+    +active(): run ids
     +cancel(run_id)
+    +replay(run_id): events
     +budget_left(): int
   }
   class ApprovalService {
@@ -202,6 +205,11 @@ package "src/service" {
   class MailWatcher {
     +check()
   }
+  class EventHub {
+    +subscribe(): queue
+    +unsubscribe(queue)
+    +publish(item)
+  }
 }
 
 package "src/controller + src/API" {
@@ -211,7 +219,16 @@ package "src/controller + src/API" {
   class MailLogController
   class MailLabController
   class SettingsController
-  class ApiBlueprint
+  class ConsoleController {
+    +page()
+  }
+  class ApiBlueprint {
+    +runs()
+    +events(run_id)
+    +stream(): SSE
+    +check(engine)
+    +cancel(run_id)
+  }
 }
 
 Engine <|-- ClaudeEngine
@@ -235,6 +252,12 @@ JobSeeker *-- Scheduler
 JobSeeker *-- Tray
 JobSeeker *-- NotificationCenter
 JobSeeker *-- MailWatcher
+JobSeeker *-- EventHub
+JobSeeker *-- ApiBlueprint
+JobSeeker *-- ConsoleController : install token
+Harness --> EventHub : listener: start, events, end
+ApiBlueprint --> Harness
+ApiBlueprint --> EventHub : subscribes per stream
 
 Job --> JobState
 Job "1" o-- "0..1" Match

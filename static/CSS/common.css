@@ -1,0 +1,67 @@
+/* The look shared by every page: system fonts, one accent, light or dark from the system setting.
+   design/UI/appearance/README.md describes it. */
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --text: #1d1d20;
+  --muted: #5f6068;
+  --line: #dcdce1;
+  --accent: #2f5fd0;
+  --ok: #1d7a3e;
+  --warn: #9a6200;
+  --bad: #b3261e;
+  --radius: 6px;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17181b;
+    --panel: #202125;
+    --text: #e8e8ec;
+    --muted: #a3a4ad;
+    --line: #36373d;
+    --accent: #8aa8ff;
+    --ok: #6fcf8f;
+    --warn: #e5b45a;
+    --bad: #ff8a80;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 15px/1.45 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+a { color: var(--accent); }
+.top {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.top .brand { font-weight: 600; color: var(--text); text-decoration: none; }
+.top nav a { text-decoration: none; padding: 0.2rem 0; }
+.top nav a[aria-current="page"] { border-bottom: 2px solid var(--accent); }
+main { padding: 1rem; }
+h1, h2 { font-size: 1.05rem; margin: 0; }
+button {
+  font: inherit;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note { color: var(--muted); min-height: 1.4em; margin: 0.4rem 0; }
+.status-ok { color: var(--ok); }
+.status-running { color: var(--accent); }
+.status-failed, .status-stopped, .status-timeout { color: var(--bad); }
+.status-cancelled { color: var(--warn); }

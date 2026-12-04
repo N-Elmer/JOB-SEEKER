@@ -724,9 +724,19 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       as an argument (ponytail: Linux caps one argument at 128 KB; stdin if a task outgrows it).
       The schema is applied with CREATE IF NOT EXISTS (ponytail: a versioned migration step
       when a release first changes the schema of a database already in use).
-- [ ] F4 Console page: live SSE, readable or raw, replay of past runs; tray entry.
+- [x] F4 Console page: live SSE, readable or raw, replay of past runs; tray entry.
+      Done 2026-12-05: `EventHub` (`src/service/event_hub.py`) passes the harness's start, events
+      and end to every open page; `ApiBlueprint` (`src/API/`) serves the runs list, a run's replay,
+      the live stream (`/api/runs/stream`, server-sent events), the check role on one engine and
+      cancel; `ConsoleController` and the first templates and static files (`base.html`, the
+      shared look in `common.css`, `ApiClient` in `common.js`, `ConsolePage` in `console.js`).
+      Live and replayed events carry the same numbers, so a page that opens a running run joins
+      the two without gaps or repeats. Page data is set with `textContent` only. Found on the way:
+      the harness left the active set before saving a run's end, so the list could show a
+      finished run as running; fixed. `/` opens the console until the Inbox exists (D6). The
+      tray entry moves to F5 with the tray. Live: a Claude Code check through the API, ok.
 - [ ] F5 Tray, autostart, start minimised; Settings page (engine, schedule, pause, budget,
-      console mode, autostart). Tray menu includes "Open Thunderbird" (`Thunderbird.open_for_user`).
+      console mode, autostart). The tray's Console entry (from F4). Tray menu includes "Open Thunderbird" (`Thunderbird.open_for_user`).
       From S6: `Tray` publishes the S6 protocols; Job Seeker's own icon (an SVG found through the
       item's `IconThemePath`); one instance only (a well-known D-Bus name; a second start just opens
       the page); the autostart entry written and removed by the Settings switch, with quoted
