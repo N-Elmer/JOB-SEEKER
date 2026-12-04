@@ -21,13 +21,42 @@ Terms read 2026-12-05; every source in use needs no key or account (decided with
 | Jobicy | job board | `https://jobicy.com/api/jobs?count=100` | [feed terms](https://jobicy.com/jobs-rss-feed): store, cache, process; AI analysis allowed | credit with a link; at most hourly |
 
 Left out: SmartRecruiters (its API host's robots.txt allows only one named crawler); We Work
-Remotely, The Muse and JobTech (terms pages could not be read); Adzuna (key; later); LinkedIn,
-Indeed and Glassdoor (excluded by contract 4). Company career sites without an ATS: the discover
-role (D2), with robots.txt and a polite rate.
+Remotely (its API terms appear to forbid storing), The Muse and JobTech (terms pages could not be
+read; under the rule decided on 2026-12-05, a source is used unless its terms or robots.txt say no,
+so these two can be checked again); Adzuna (key; later); LinkedIn, Indeed and Glassdoor (excluded
+by contract 4). Company career sites without an ATS: the "careers" source and the discover role
+(D2), with robots.txt per site and a polite rate.
 
 Live on 2026-12-05 (counts only): Lever's demo board 10 postings, Ashby's own 72, a Greenhouse
 board 190, Workable's own 1, Arbeitnow 900 (3 pages), Remote OK 100, Himalayas 40 for one job title,
 Jobicy 100; nearly all with a description.
+
+## Company careers pages (D2)
+
+What the finder does with what the user typed, stopping at the first board it sees:
+
+1. A board's own address (`boards.greenhouse.io/<board>`, `jobs.lever.co/<site>`,
+   `jobs.ashbyhq.com/<name>`, `apply.workable.com/<account>`, and the Greenhouse embed script and
+   iframe): used as it is, no request.
+2. The page the user gave, then its careers link (link words such as careers, jobs, join us,
+   karriere, vacatures), then that page's link to its full list ("open positions", "job listings",
+   "open roles", "all jobs"): every address in each page's HTML is checked against the board
+   patterns, and the one seen most often wins.
+3. No board: the last page reached is the company's careers page. Reading it looks for schema.org
+   `JobPosting` JSON-LD first (no agent run); without it, the discover role gets the page's text
+   (up to 20,000 characters) and its links (up to 300, numbered), and only postings whose address
+   is one of those links are kept. A page with under 200 characters of text and under 5 links is
+   built by scripts and is not sent to the role.
+4. A name only: each board host is asked for the name in two spellings (`examplecorp`,
+   `example-corp`); boards with at least one job are offered with their job count and first
+   titles, and the user picks one (an empty board cannot be told apart from a stranger's).
+
+Live on 2026-12-05 (counts only): from four real companies' homepages, the earlier finder (no
+second hop) stopped at all four careers landing pages; with the "open positions" hop, one led to a
+Greenhouse board (22 postings), and three ended on listing pages whose openings load by script or
+sit on the company's own system. The discover role read two of those through the app: 41 and 7
+postings, every one with an address from the page, none dropped. The discover role on both CLIs
+with an invented page returned its three openings and ignored an address written into the page.
 
 ## Sender register candidates (M2)
 

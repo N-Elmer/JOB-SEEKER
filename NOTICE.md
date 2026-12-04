@@ -32,7 +32,8 @@ mail are invented.
 
 ## Job data sources
 
-Jobs are read from public feeds whose terms allow it, and each job keeps its source and original
+Jobs are read from public feeds whose terms do not forbid it, and from companies' own careers
+pages as each site's robots.txt allows, and each job keeps its source and original
 link. The job boards ask for credit, which the app gives next to each job: Remotive, Arbeitnow,
 Remote OK, Himalayas and Jobicy. Company job boards are read through the public endpoints of
 Greenhouse, Lever, Ashby and Workable. Each source's terms URL and the date they were checked are

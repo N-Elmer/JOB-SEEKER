@@ -17,6 +17,10 @@ export class ApiClient {
     }));
   }
 
+  async delete(path) {
+    return ApiClient.#json(await fetch(path, { method: "DELETE", headers: { "X-Job-Seeker-Token": this.token } }));
+  }
+
   async upload(path, field, file) {
     const form = new FormData();
     form.append(field, file);

@@ -15,6 +15,9 @@ HERE = Path(__file__).parent
 TABLE = {
     "check": ((), 180),  # Settings: is the CLI installed, signed in and answering?
     "profile": ((), 600),  # onboarding: CV and replies in the prompt, so no tools
+    # D2: the app reads the page (robots.txt, its pace) and gives its text and links in the prompt.
+    # ponytail: no browser yet, so a page built by scripts is not read; the browser tools join with A1
+    "discover": ((), 600),
 }
 
 

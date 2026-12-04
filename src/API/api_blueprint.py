@@ -21,6 +21,7 @@ from src.model.profile import SENSITIVE
 from src.service.autostart import Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import Onboarding, OnboardingError
+from src.service.watchlist import Watchlist, WatchlistError
 
 KEEPALIVE = 15  # seconds between comments that keep an idle stream open
 SETTINGS = {**SCHEMA, "properties": {**SCHEMA["properties"], "autostart": {"type": "boolean"}}}
@@ -53,10 +54,11 @@ PROFILE = _obj({
 
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
-                 ollama: OllamaClient, sources: SourceRepository, on_change: Callable[[], None] = lambda: None):
+                 ollama: OllamaClient, sources: SourceRepository, watchlist: Watchlist,
+                 on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
-        self.onboarding, self.ollama, self.sources = onboarding, ollama, sources
+        self.onboarding, self.ollama, self.sources, self.watchlist = onboarding, ollama, sources, watchlist
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -73,6 +75,11 @@ class ApiBlueprint:
         bp.post("/profile")(self.save_profile)
         bp.post("/profile/cv")(self.upload_cv)
         bp.post("/profile/ask")(self.ask)
+        bp.get("/companies")(self.companies)
+        bp.post("/companies")(self.add_company)
+        bp.post("/companies/<int:company_id>/feed")(self.use_feed)
+        bp.post("/companies/<int:company_id>/check")(self.check_company)
+        bp.delete("/companies/<int:company_id>")(self.remove_company)
 
     def runs(self):
         active = set(self.harness.active())
@@ -194,6 +201,41 @@ class ApiBlueprint:
         except OnboardingError as e:
             abort(400, str(e))
         return jsonify(saved=True)
+
+    def companies(self):
+        return jsonify(self.watchlist.all())
+
+    def add_company(self):
+        """A company to watch: its name, and its website or careers page if the user has one."""
+        body = self._valid(_obj({"name": {**TEXT(120), "minLength": 1}, "url": OPT(2000)}, optional=("url",)))
+        try:
+            return jsonify(self.watchlist.add(body["name"], body.get("url"))), 201
+        except WatchlistError as e:
+            abort(409, str(e))
+
+    def use_feed(self, company_id: int):
+        """The board the user picked from the candidates, or a careers page address."""
+        body = self._valid(_obj({"ats": OPT(40), "board": OPT(100), "careers_url": OPT(2000)},
+                                optional=("ats", "board", "careers_url")))
+        try:
+            return jsonify(asdict(self.watchlist.use(company_id, body.get("ats"), body.get("board"),
+                                                     body.get("careers_url"))))
+        except WatchlistError as e:
+            abort(400, str(e))
+
+    def check_company(self, company_id: int):
+        try:
+            check = self.watchlist.check(company_id)
+        except WatchlistError as e:
+            abort(409, str(e))
+        except NoEngine as e:
+            abort(409, str(e))
+        return jsonify(check), 202 if check.get("live") else 200
+
+    def remove_company(self, company_id: int):
+        if not self.watchlist.remove(company_id):
+            abort(404)
+        return jsonify(removed=True)
 
     @staticmethod
     def _valid(schema: dict) -> dict:

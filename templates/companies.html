@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Companies · Job Seeker{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='CSS/companies.css') }}">
+  <script type="module" src="{{ url_for('static', filename='JS/companies.js') }}"></script>
+{% endblock %}
+{% block main %}
+<div class="companies">
+  <h1>Companies</h1>
+  <p class="note" id="note" role="status">Loading…</p>
+
+  <form id="add" aria-labelledby="add-title">
+    <h2 id="add-title">Watch a company</h2>
+    <p class="hint">Job Seeker finds the company's job board (Greenhouse, Lever, Ashby, Workable) from
+      its website or careers page, or reads the careers page itself. With a name only, it looks for a
+      board under that name and asks you which one is right.</p>
+    <label>Name <input name="name" required maxlength="120" autocomplete="off"></label>
+    <label>Website or careers page (optional) <input name="url" type="url" maxlength="2000"
+      placeholder="https://careers.example.com"></label>
+    <div class="actions"><button type="submit">Add</button></div>
+    <div id="candidates" aria-live="polite"></div>
+  </form>
+
+  <section aria-labelledby="list-title">
+    <h2 id="list-title">Watched</h2>
+    <ul id="list" class="list"></ul>
+  </section>
+</div>
+{% endblock %}

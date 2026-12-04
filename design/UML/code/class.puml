@@ -80,6 +80,10 @@ package "src/database" {
     +sync(sources)
     +all() / set_enabled(name, on)
   }
+  class CompanyRepository {
+    +all() / get(id) / named(name)
+    +save(company) / remove(id)
+  }
   class ProfileRepository {
     +profile() / save_profile()
     +cv() / save_cv()
@@ -198,7 +202,14 @@ package "src/agent/tools" {
   class RemoteOkSource
   class HimalayasSource
   class JobicySource
-  class CareersPageSource
+  class CareersPageSource {
+    +page(url) / postings(markup, url): JSON-LD
+  }
+  class CareersFinder {
+    +find(name, url): Finding
+    +board_in(urls)
+    +probe(name): candidates
+  }
   class Posting
   class Fetcher {
     +json(url, robots)
@@ -254,6 +265,12 @@ package "src/service" {
   class MailWatcher {
     +check()
   }
+  class Watchlist {
+    +add(name, url)
+    +use(id, ats, board, careers_url)
+    +check(id): preview or run
+    +remove(id)
+  }
   class Onboarding {
     +upload(filename, data)
     +ask(replies): run_id
@@ -281,6 +298,9 @@ package "src/controller + src/API" {
   class ConsoleController {
     +page()
   }
+  class CompaniesController {
+    +page()
+  }
   class ApiBlueprint {
     +runs()
     +events(run_id)
@@ -291,6 +311,8 @@ package "src/controller + src/API" {
     +save_engine()
     +profile() / save_profile()
     +upload_cv() / ask()
+    +companies() / add_company() / use_feed()
+    +check_company() / remove_company()
   }
 }
 
@@ -310,6 +332,16 @@ JobSource --> Fetcher : one request per 3 s per host
 JobSource ..> Posting : fetch(board)
 SourceRepository ..> JobSource : register: terms, switch
 JobSeeker *-- SourceRepository
+JobSeeker *-- Watchlist
+JobSeeker *-- CompaniesController
+Watchlist --> CompanyRepository
+Watchlist --> CareersFinder
+Watchlist --> JobSource : reads a board or page
+Watchlist --> Harness : discover role
+Watchlist --> SourceRepository : switched on?
+CareersFinder --> Fetcher
+CompanyRepository ..> Company
+ApiBlueprint --> Watchlist
 Notifier <|-- DesktopNotifier
 Notifier <|-- TelegramNotifier
 Notifier <|-- EmailNotifier

@@ -25,8 +25,8 @@ class GreenhouseSource(JobSource):
     terms_url, terms_checked_on = "https://docs.greenhouse.io/job-board.html", CHECKED
     api = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
     # ponytail: EU boards (job-boards.eu.greenhouse.io) have no API host anyone could confirm; add one when found
-    patterns = (r"https?://(?:boards|job-boards)\.greenhouse\.io/embed/job_board\?for=([\w-]+)",
-                r"https?://(?:boards|job-boards)\.greenhouse\.io/([\w-]+)")
+    patterns = (r"https?://(?:boards|job-boards)\.greenhouse\.io/embed/job_board(?:/js)?\?for=([\w-]+)",
+                r"https?://(?:boards|job-boards)\.greenhouse\.io/(?!embed\b)([\w-]+)")
 
     def fetch(self, board: str = "") -> list[Posting]:
         data = self.fetcher.json(self.api.format(board=quote(board)), self.robots)
@@ -86,7 +86,8 @@ class WorkableSource(JobSource):
     name, label, kind = "workable", "Workable", "ats"
     terms_url, terms_checked_on = "https://help.workable.com/hc/en-us/articles/115012771647", CHECKED
     api = "https://apply.workable.com/api/v1/widget/accounts/{board}?details=true"
-    patterns = (r"https?://apply\.workable\.com/([\w-]+)", r"https?://([\w-]+)\.workable\.com")
+    patterns = (r"https?://apply\.workable\.com/(?!api/|j/)([\w-]+)",
+                r"https?://(?!www\.|apply\.|help\.|resources\.)([\w-]+)\.workable\.com")
 
     def fetch(self, board: str = "") -> list[Posting]:
         data = self.fetcher.json(self.api.format(board=quote(board)), self.robots)

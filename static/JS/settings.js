@@ -163,7 +163,8 @@ class SettingsPage {
       });
       const terms = el("a", "terms");
       if (/^https:\/\//.test(s.terms_url)) Object.assign(terms, { href: s.terms_url, target: "_blank", rel: "noopener noreferrer" });
-      label.append(box, `${s.name} (${s.kind === "ats" ? "company job boards" : "job board"})`,
+      const kind = { ats: "company job boards", api: "job board", careers: "each company's own site" }[s.kind];
+      label.append(box, `${s.name} (${kind})`,
                    el("span", `checked ${s.terms_checked_on}${s.attribution ? "; " + s.attribution : ""}`, "engine-state"), terms);
       return label;
     }));

@@ -79,9 +79,11 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
 
 ## 4. Sources
 
-- Only sources whose terms permit automated access, each recorded in the source register with its
-  terms URL, the date its terms were checked, and its attribution requirement.
-- Excluded: LinkedIn, Indeed, Glassdoor, and any site whose terms forbid automated access.
+- Only sources whose terms and robots.txt do not forbid automated access (decided with the user,
+  2026-12-05: a source is used unless it explicitly says no), each recorded in the source register
+  with its terms URL, the date its terms were checked, and its attribution requirement.
+- Excluded: LinkedIn, Indeed, Glassdoor, and any site whose terms or robots.txt forbid automated
+  access.
 - Company career sites: respect robots.txt, at most one request every few seconds per site, and
   re-read pages at most daily.
 - Every job keeps its source and its original URL.

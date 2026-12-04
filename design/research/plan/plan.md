@@ -818,9 +818,24 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       crawler. Each source has a least time between reads (`min_hours`, Remotive's "max. 4 times
       a day"), kept by the scheduler (D6); the Inbox shows each job board's credit and link (D6).
       Live: all nine read real feeds (counts only).
-- [ ] D2 Company watchlist: the user adds a company -> find its careers page -> detect a known ATS
+- [x] D2 Company watchlist: the user adds a company -> find its careers page -> detect a known ATS
       and use its feed, else the discover role reads the page (read-only, polite rate, robots.txt
       respected).
+      Done 2026-12-05. Built: `Company` and `CompanyRepository`; `CareersFinder` (a board's own
+      address; else the website, then its careers link, then that page's "open positions" link,
+      each scanned for a Greenhouse, Lever, Ashby or Workable board; with a name only, boards
+      probed under that name and offered for the user to pick); `CareersPageSource` (the "careers"
+      source in the register: a company's own page, robots.txt per site, read for its schema.org
+      JobPosting data); the discover role with no tools (the app reads the page and gives its text
+      and numbered links in the prompt; the code keeps only postings whose address is one of the
+      page's own links); `Watchlist` (add, pick a board or page, read now, remove); the
+      Companies page. Until D4 stores jobs, a read's result is a preview kept in memory. Changed
+      from the plan: the discover role has no browser yet, so a careers page built by scripts is
+      not read (the page says so and asks for the board's link); the browser tools join with A1.
+      Live: the discover role on both CLIs with an invented page (all openings, an address
+      smuggled into the page ignored); four real companies from their homepages: one board found
+      two pages in, three listing pages read by the discover role (41 and 7 postings, every
+      address from the page, none dropped).
 - [ ] D3 Company suggestions: the agent proposes employers in the user's target area and field;
       the user adds the ones they want.
 - [ ] D4 Normalise, fingerprint, deduplicate (URL, company + title + location, then
@@ -909,6 +924,8 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - 2026-12-05: for the first working version, only sources that need no key or account: company
   boards on Greenhouse, Lever, Ashby and Workable, and the keyless job boards Remotive, Arbeitnow,
   Remote OK, Himalayas and Jobicy. Adzuna and other keyed platforms come later.
+- 2026-12-05: a source is used unless its terms or robots.txt explicitly say no (contract 4);
+  silence in the terms is not a no. Greenhouse, Ashby and Workable stay on for that reason.
 - 2026-11-30: mail is settled by header rules, then local signals through Ollama for everything
   the rules cannot settle; the cloud AI sees a job-related message only by the user's setting
   (contract 5). Ollama is optional; without it, header rules only.

@@ -1,6 +1,7 @@
 """Where jobs come from (contract 4). Each source is one subclass: its terms (URL, the date they were
 checked, the attribution they ask for), how a careers page URL names its board, and how to fetch a
-board's postings. Only sources whose terms permit automated access and that need no key are here;
+board's postings. Only sources whose terms and robots.txt do not forbid automated access and that
+need no key are here;
 the register (`SourceRepository`) mirrors them into the database, where the user can switch each off.
 
 An ATS source fetches one company's board (the board token comes from the company's careers page);

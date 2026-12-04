@@ -84,4 +84,9 @@ vector store with its word-search fallback; Settings shows Ollama and the local 
 (7 live). Phase 1 complete. D1 done (with the user: keyless sources only for now, Adzuna later;
 job boards with open feeds added): the polite fetcher, four ATS adapters and five job boards, the
 source register with each one's terms and a switch in Settings; all nine read live. 60 tests
-(8 live). Next: D2 (company watchlist).
+(8 live). Contract 4 reworded with the user: a source is used unless its terms or robots.txt say
+no. D2 done: the company watchlist (the finder: a board link, the careers page, its list of
+openings, or boards probed by name for the user to pick; a careers page's JSON-LD; the discover
+role with no tools, kept to the page's own links) and the Companies page; the discover role
+checked live on both CLIs with an invented page, and the whole path on real companies (counts
+only). 69 tests (10 live). Next: D3 (company suggestions).

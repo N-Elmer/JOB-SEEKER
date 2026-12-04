@@ -27,4 +27,7 @@ each page adds only its own layout in its own stylesheet.
 
 Pages so far: [Console](../flow/README.md) (runs on the left; the chosen run's events on the
 right, readable or raw), Settings and Profile (one column of panels; Profile's numbered panels are
-the onboarding steps, and its repeated rows, searches and answers, are separated by thin lines).
+the onboarding steps, and its repeated rows, searches and answers, are separated by thin lines)), and
+Companies (the add form in a panel, then one panel per watched company with its feed in muted
+text, its buttons on the first line, and its last read as a scrolling list of linked job titles;
+errors in the error colour).
