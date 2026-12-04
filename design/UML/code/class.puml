@@ -76,6 +76,10 @@ package "src/database" {
   class Paths {
     +create()
   }
+  class SourceRepository {
+    +sync(sources)
+    +all() / set_enabled(name, on)
+  }
   class ProfileRepository {
     +profile() / save_profile()
     +cv() / save_cv()
@@ -181,15 +185,25 @@ package "src/agent/tools" {
     +words(kind, text, k): FTS5 fallback
   }
   abstract class JobSource {
-    +fetch(search): list
+    +terms_url, terms_checked_on, attribution
+    +board_from_url(url)
+    +fetch(board): Posting list
   }
   class GreenhouseSource
   class LeverSource
   class AshbySource
   class WorkableSource
-  class SmartRecruitersSource
-  class AdzunaSource
+  class RemotiveSource
+  class ArbeitnowSource
+  class RemoteOkSource
+  class HimalayasSource
+  class JobicySource
   class CareersPageSource
+  class Posting
+  class Fetcher {
+    +json(url, robots)
+    +allowed(url): robots.txt
+  }
   class Thunderbird {
     +is_running(): bool
     +mail_check(on_checking)
@@ -286,9 +300,16 @@ JobSource <|-- GreenhouseSource
 JobSource <|-- LeverSource
 JobSource <|-- AshbySource
 JobSource <|-- WorkableSource
-JobSource <|-- SmartRecruitersSource
-JobSource <|-- AdzunaSource
+JobSource <|-- RemotiveSource
+JobSource <|-- ArbeitnowSource
+JobSource <|-- RemoteOkSource
+JobSource <|-- HimalayasSource
+JobSource <|-- JobicySource
 JobSource <|-- CareersPageSource
+JobSource --> Fetcher : one request per 3 s per host
+JobSource ..> Posting : fetch(board)
+SourceRepository ..> JobSource : register: terms, switch
+JobSeeker *-- SourceRepository
 Notifier <|-- DesktopNotifier
 Notifier <|-- TelegramNotifier
 Notifier <|-- EmailNotifier

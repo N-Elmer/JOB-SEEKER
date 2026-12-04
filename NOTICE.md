@@ -30,6 +30,14 @@ mail are invented.
 | Gemma 4 E4B (Google) | the local mail judge (optional) | Apache-2.0 |
 | EmbeddingGemma (Google) | the local embedding model (optional; pulled by the user, not distributed with the app) | Gemma Terms of Use |
 
+## Job data sources
+
+Jobs are read from public feeds whose terms allow it, and each job keeps its source and original
+link. The job boards ask for credit, which the app gives next to each job: Remotive, Arbeitnow,
+Remote OK, Himalayas and Jobicy. Company job boards are read through the public endpoints of
+Greenhouse, Lever, Ashby and Workable. Each source's terms URL and the date they were checked are
+in the app's source register (Settings, Job sources).
+
 Claude Code, Codex, Google Chrome, LibreOffice, Thunderbird, Ollama, Telegram and the job sources
 are named only as tools and services the app works with. This project is not affiliated with or
 endorsed by Anthropic, OpenAI, Google, The Document Foundation, Mozilla, Ollama, Convai

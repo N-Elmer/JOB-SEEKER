@@ -28,10 +28,14 @@ from src.database.paths import ROOT, Paths
 from src.database.run_repository import RunRepository
 from src.agent.tools.mail.thunderbird import Thunderbird
 from src.agent.tools.office import LibreOffice
+from src.agent.tools.sources.ats import ATS
+from src.agent.tools.sources.boards import BOARDS
+from src.agent.tools.sources.fetcher import Fetcher
 from src.controller.console_controller import ConsoleController
 from src.controller.profile_controller import ProfileController
 from src.controller.settings_controller import SettingsController
 from src.database.profile_repository import ProfileRepository
+from src.database.source_repository import SourceRepository
 from src.database.settings_repository import SettingsRepository
 from src.service.autostart import ICON, Autostart
 from src.service.event_hub import EventHub
@@ -62,6 +66,11 @@ class JobSeeker:
         self.onboarding = Onboarding(self.harness, self.profiles, self.settings, self.paths, LibreOffice())
         # ponytail: the VectorStore joins here with its first user (the answer shortlist, A; mail, M2)
         self.ollama = OllamaClient(device=lambda: self.settings.preference("local_ai_device"))
+        # contract 4: every source in the register with its terms; discovery (D4, D6) reads them
+        self.fetcher = Fetcher()
+        self.sources = {s.name: s(self.fetcher) for s in (*ATS, *BOARDS)}
+        self.source_register = SourceRepository(self.db)
+        self.source_register.sync(self.sources.values())
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
@@ -72,7 +81,7 @@ class JobSeeker:
         app.config["MAX_CONTENT_LENGTH"] = MAX_CV_BYTES + 1024 * 1024  # the largest request: a CV upload
         app.before_request(self._guard)
         app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding, self.ollama,
-                                            self._settings_changed).blueprint)
+                                            self.source_register, self._settings_changed).blueprint)
         app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(SettingsController(self.token).blueprint)

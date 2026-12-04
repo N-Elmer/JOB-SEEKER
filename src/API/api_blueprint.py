@@ -14,6 +14,7 @@ from werkzeug.exceptions import HTTPException
 
 from src.agent.harness.harness import Harness
 from src.agent.LLM.ollama_client import OllamaClient
+from src.database.source_repository import SourceRepository
 from src.agent.LLM.engine_catalog import KEY as ENGINES_KEY, NoEngine
 from src.model.preferences import PREFERENCES, SCHEMA
 from src.model.profile import SENSITIVE
@@ -52,10 +53,10 @@ PROFILE = _obj({
 
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
-                 ollama: OllamaClient, on_change: Callable[[], None] = lambda: None):
+                 ollama: OllamaClient, sources: SourceRepository, on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
-        self.onboarding, self.ollama = onboarding, ollama
+        self.onboarding, self.ollama, self.sources = onboarding, ollama, sources
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -67,6 +68,7 @@ class ApiBlueprint:
         bp.get("/settings")(self.settings)
         bp.post("/settings")(self.save_settings)
         bp.post("/settings/engine")(self.save_engine)
+        bp.post("/sources")(self.switch_source)
         bp.get("/profile")(self.profile)
         bp.post("/profile")(self.save_profile)
         bp.post("/profile/cv")(self.upload_cv)
@@ -119,7 +121,8 @@ class ApiBlueprint:
         return jsonify(preferences={k: s.preference(k) for k in PREFERENCES}, autostart=self.autostart.enabled(),
                        engines=self.harness.catalog.describe(), engine=s.get(ENGINES_KEY, {}).get("all"),
                        roles={r: s.get(ENGINES_KEY, {}).get("roles", {}).get(r) for r in self._roles()},
-                       budget_left=self.harness.budget_left(), held=self.harness.held(), ollama=self.ollama.status())
+                       budget_left=self.harness.budget_left(), held=self.harness.held(), ollama=self.ollama.status(),
+                       sources=self.sources.all())
 
     def save_settings(self):
         """Any of the preferences, and autostart; all checked before anything is saved."""
@@ -131,6 +134,13 @@ class ApiBlueprint:
                 self.harness.settings.set(key, value)
         self.on_change()
         return jsonify(saved=sorted(body))
+
+    def switch_source(self):
+        """A source on or off (contract 4: the register lists every source with its terms)."""
+        body = self._valid(_obj({"name": TEXT(40), "enabled": {"type": "boolean"}}))
+        if not self.sources.set_enabled(body["name"], body["enabled"]):
+            abort(400, f"no source {body['name']!r}")
+        return jsonify(saved=True)
 
     def _roles(self) -> list[str]:
         """The roles that run on the saved choice (the check role is always told its engine)."""

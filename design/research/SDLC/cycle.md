@@ -81,4 +81,7 @@ and an engine per role in Settings; the profile role checked live on both CLIs w
 CV. 46 tests (6 live). F7 done: the Ollama client (this computer and local models only; Laya,
 the judge's chat, embeddings with prefixes; the device setting really moves models) and the
 vector store with its word-search fallback; Settings shows Ollama and the local models. 52 tests
-(7 live). Phase 1 complete. Next: Phase 2, D1 (source register and job board adapters).
+(7 live). Phase 1 complete. D1 done (with the user: keyless sources only for now, Adzuna later;
+job boards with open feeds added): the polite fetcher, four ATS adapters and five job boards, the
+source register with each one's terms and a switch in Settings; all nine read live. 60 tests
+(8 live). Next: D2 (company watchlist).

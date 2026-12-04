@@ -3,19 +3,31 @@
 Facts the design depends on. Endpoints, sender domains and terms are re-checked before use (tasks
 D1 and M2); the registers in the database are the binding record (contracts 4 and 5).
 
-## Job sources (candidates)
+## Job sources (D1)
 
-| Source | Kind | Endpoint (public job board feed) | Notes |
-|---|---|---|---|
-| Greenhouse | ATS | `https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true` | public board API, per company |
-| Lever | ATS | `https://api.lever.co/v0/postings/{company}?mode=json` | public postings API, per company |
-| Ashby | ATS | `https://api.ashbyhq.com/posting-api/job-board/{board}` | public job board API, per company |
-| Workable | ATS | `https://apply.workable.com/api/v1/widget/accounts/{account}` | public widget feed, per company |
-| SmartRecruiters | ATS | `https://api.smartrecruiters.com/v1/companies/{company}/postings` | public postings API, per company |
-| Adzuna | job API | `https://api.adzuna.com/v1/api/jobs/{country}/search/{page}` | free key, attribution required, limited set of countries |
-| Company career sites | browser | found per company (`https://careers.example.com`) | robots.txt, polite rate; often embed one of the ATSs above |
+Terms read 2026-12-05; every source in use needs no key or account (decided with the user,
+2026-12-05: sources with a key, such as Adzuna, wait until after the first working version).
 
-Excluded by the sources policy: LinkedIn, Indeed, Glassdoor.
+| Source | Kind | Endpoint | Terms and what they allow | Limits, credit |
+|---|---|---|---|---|
+| Lever | ATS | `https://api.lever.co/v0/postings/{site}?mode=json` (EU: `api.eu.lever.co`) | [README](https://github.com/lever/postings-api): published postings "may be scraped by third parties" | robots.txt `Crawl-delay: 1` |
+| Greenhouse | ATS | `https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true` | [docs](https://docs.greenhouse.io/job-board.html): public, for building careers pages; no terms on third-party reading | unstated rate limits; `content` is HTML escaped once more |
+| Ashby | ATS | `https://api.ashbyhq.com/posting-api/job-board/{name}` | [docs](https://developers.ashbyhq.com/docs/public-job-posting-api): public, for careers pages; customer terms bar overburdening | robots.txt answers 401 (the API's login wall); skip `isListed: false` |
+| Workable | ATS | `https://apply.workable.com/api/v1/widget/accounts/{account}?details=true` | [help](https://help.workable.com/hc/en-us/articles/115012771647): "public endpoints" for published jobs | robots.txt allows all |
+| Remotive | job board | `https://remotive.com/api/remote-jobs` | [API](https://github.com/remotive-com/remote-jobs-api): shared so developers "can share our jobs further"; not to other job sites | at most 4 reads a day; link to the job and name Remotive; jobs 24 h late |
+| Arbeitnow | job board | `https://www.arbeitnow.com/api/job-board-api?page=N` (300 a page) | [terms](https://www.arbeitnow.com/terms): free for personal, non-commercial use | link back |
+| Remote OK | job board | `https://remoteok.com/api` (item 0 is its legal notice) | the notice: link back (followed) and name Remote OK | robots.txt `use=reference` |
+| Himalayas | job board | `https://himalayas.app/jobs/api/search?q=&page=` (20 a page; 120,000 jobs in all) | [docs](https://himalayas.app/docs/remote-jobs-api): keyless with a shared allowance; not to other job sites | credit with a link; apply through its link |
+| Jobicy | job board | `https://jobicy.com/api/jobs?count=100` | [feed terms](https://jobicy.com/jobs-rss-feed): store, cache, process; AI analysis allowed | credit with a link; at most hourly |
+
+Left out: SmartRecruiters (its API host's robots.txt allows only one named crawler); We Work
+Remotely, The Muse and JobTech (terms pages could not be read); Adzuna (key; later); LinkedIn,
+Indeed and Glassdoor (excluded by contract 4). Company career sites without an ATS: the discover
+role (D2), with robots.txt and a polite rate.
+
+Live on 2026-12-05 (counts only): Lever's demo board 10 postings, Ashby's own 72, a Greenhouse
+board 190, Workable's own 1, Arbeitnow 900 (3 pages), Remote OK 100, Himalayas 40 for one job title,
+Jobicy 100; nearly all with a description.
 
 ## Sender register candidates (M2)
 

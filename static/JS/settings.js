@@ -45,6 +45,7 @@ class SettingsPage {
       ? `Background work is held now: ${s.held}.`
       : `${s.budget_left} background runs left today.`;
     this.showLocal(s.ollama, p);
+    this.showSources(s.sources);
     gen.autostart.checked = s.autostart;
     gen.console_view.value = p.console_view;
   }
@@ -144,6 +145,28 @@ class SettingsPage {
     document.getElementById("ollama-state").textContent = ollama.running
       ? `Ollama ${ollama.version} is running; ${names.length} local models installed; ${loaded ? "loaded now: " + loaded : "none loaded now"}.`
       : `Ollama is not running (${ollama.error}). Until it runs, mail is sorted by header rules only and replies may be missed.`;
+  }
+
+  showSources(sources) {
+    document.getElementById("source-list").replaceChildren(...sources.map((s) => {
+      const label = el("label", "", "check");
+      const box = el("input");
+      Object.assign(box, { type: "checkbox", checked: s.enabled });
+      box.addEventListener("change", async () => {
+        try {
+          await this.api.post("/api/sources", { name: s.name, enabled: box.checked });
+          this.note(`${s.name} ${box.checked ? "on" : "off"}.`);
+        } catch (err) {
+          box.checked = !box.checked;
+          this.note(`Not saved: ${err.message}`);
+        }
+      });
+      const terms = el("a", "terms");
+      if (/^https:\/\//.test(s.terms_url)) Object.assign(terms, { href: s.terms_url, target: "_blank", rel: "noopener noreferrer" });
+      label.append(box, `${s.name} (${s.kind === "ats" ? "company job boards" : "job board"})`,
+                   el("span", `checked ${s.terms_checked_on}${s.attribution ? "; " + s.attribution : ""}`, "engine-state"), terms);
+      return label;
+    }));
   }
 
   local() {

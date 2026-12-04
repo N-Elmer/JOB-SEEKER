@@ -24,9 +24,10 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
 
 ## What it does
 
-- **Searches by itself, on a schedule,** in public job APIs, ATS job board feeds (Greenhouse, Lever,
-  Ashby, Workable, SmartRecruiters) and the career sites of companies you choose. Only sources whose
-  terms permit automated access: no LinkedIn, Indeed or Glassdoor.
+- **Searches by itself, on a schedule,** in the job boards of companies you choose (Greenhouse,
+  Lever, Ashby, Workable, or their own career sites) and in public job boards with open feeds
+  (Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy). Only sources whose terms permit automated
+  access and that need no account or key: no LinkedIn, Indeed or Glassdoor.
 - **Scores each match** with its reasons and your gaps, and flags ghost and scam postings.
 - **Tailors your CV honestly.** It reorders, rephrases and emphasises your own experience, never
   invents, and keeps your Word file's formatting; you see every change as a diff and the PDF.
@@ -59,7 +60,8 @@ start with your computer and has a Settings page (F5), and sets up your profile 
 the profile agent asks a few questions, drafts your profile, job searches and form answers, and
 you approve each answer before it is ever used (F6), and talks to Ollama on this computer for
 the local models, shown with their status in Settings (F7). Phase 1, the foundation, is
-complete. Next: finding jobs (Phase 2).
+complete. Phase 2, finding jobs: the job sources are in, each with its terms on record and a
+switch in Settings (D1). Next: your company watchlist (D2).
 
 ## Requirements
 

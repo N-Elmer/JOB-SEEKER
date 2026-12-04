@@ -99,7 +99,8 @@ src/
     tools/                     McpServer (one stdio server, `--role` picks the tool set); Browser and
                                SubmitGuard (+ guard.js); CvDocument and HonestyCheck; VectorStore
       sources/                 JobSource (abstract) -> GreenhouseSource, LeverSource, AshbySource,
-                               WorkableSource, SmartRecruitersSource, AdzunaSource, CareersPageSource
+                               WorkableSource (ats.py); RemotiveSource, ArbeitnowSource, RemoteOkSource,
+                               HimalayasSource, JobicySource (boards.py); CareersPageSource (D2); Fetcher
       mail/                    Thunderbird (the process: running or not; headless mail checks;
                                Open Thunderbird), ThunderbirdMailbox, HeaderRules, LocalTriage, MailLinker, MailJudge, Redactor,
                                CloudGate, MailTeacher (feedback -> examples, lists, proposals),
@@ -800,9 +801,23 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 
 ### Phase 2: discovery
 
-- [ ] D1 Source register (contract 4) and adapters: Greenhouse, Lever, Ashby, Workable,
+- [x] D1 Source register (contract 4) and adapters: Greenhouse, Lever, Ashby, Workable,
       SmartRecruiters; Adzuna for the countries it covers. The register grows per target country
       as the user's searches name new countries (decided 2026-11-30).
+      Done 2026-12-05, changed with the user: only sources that need no key or account for now
+      (Adzuna later), and public job boards with keyless feeds join the ATS boards. Terms of each
+      read on 2026-12-05 ([reference](../reference/README.md#job-sources-d1)). Built: `Fetcher`
+      (one request every 3 s per host, robots.txt, 401 or 403 on robots.txt read as "nothing
+      allowed", a size cap, a plain User-Agent), `JobSource` and `Posting`, the ATS adapters
+      Greenhouse, Lever (EU too), Ashby and Workable (one company's board each; `board_from_url`
+      reads the board from a careers page URL, for D2), the job boards Remotive, Arbeitnow,
+      Remote OK, Himalayas (searched with the user's job titles: its feed is too large to read)
+      and Jobicy, and `SourceRepository`: the register mirrors the code's sources with their
+      terms URL, check date and attribution at every start, and keeps the user's switch (Settings,
+      Job sources). SmartRecruiters is left out: its API host's robots.txt allows only one named
+      crawler. Each source has a least time between reads (`min_hours`, Remotive's "max. 4 times
+      a day"), kept by the scheduler (D6); the Inbox shows each job board's credit and link (D6).
+      Live: all nine read real feeds (counts only).
 - [ ] D2 Company watchlist: the user adds a company -> find its careers page -> detect a known ATS
       and use its feed, else the discover role reads the page (read-only, polite rate, robots.txt
       respected).
@@ -891,6 +906,9 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - 2026-11-30: email notifications through the user's own SMTP server with an app password in the
   system keyring.
 - 2026-11-30: job APIs are added to the source register per target country (D1).
+- 2026-12-05: for the first working version, only sources that need no key or account: company
+  boards on Greenhouse, Lever, Ashby and Workable, and the keyless job boards Remotive, Arbeitnow,
+  Remote OK, Himalayas and Jobicy. Adzuna and other keyed platforms come later.
 - 2026-11-30: mail is settled by header rules, then local signals through Ollama for everything
   the rules cannot settle; the cloud AI sees a job-related message only by the user's setting
   (contract 5). Ollama is optional; without it, header rules only.
