@@ -13,6 +13,7 @@ from flask import Blueprint, Response, abort, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from src.agent.harness.harness import Harness
+from src.agent.LLM.ollama_client import OllamaClient
 from src.agent.LLM.engine_catalog import KEY as ENGINES_KEY, NoEngine
 from src.model.preferences import PREFERENCES, SCHEMA
 from src.model.profile import SENSITIVE
@@ -51,10 +52,10 @@ PROFILE = _obj({
 
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
-                 on_change: Callable[[], None] = lambda: None):
+                 ollama: OllamaClient, on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
-        self.onboarding = onboarding
+        self.onboarding, self.ollama = onboarding, ollama
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -118,7 +119,7 @@ class ApiBlueprint:
         return jsonify(preferences={k: s.preference(k) for k in PREFERENCES}, autostart=self.autostart.enabled(),
                        engines=self.harness.catalog.describe(), engine=s.get(ENGINES_KEY, {}).get("all"),
                        roles={r: s.get(ENGINES_KEY, {}).get("roles", {}).get(r) for r in self._roles()},
-                       budget_left=self.harness.budget_left(), held=self.harness.held())
+                       budget_left=self.harness.budget_left(), held=self.harness.held(), ollama=self.ollama.status())
 
     def save_settings(self):
         """Any of the preferences, and autostart; all checked before anything is saved."""

@@ -20,6 +20,7 @@ from werkzeug.serving import make_server
 from src.API.api_blueprint import ApiBlueprint
 from src.agent.LLM.engine import ClaudeEngine, CodexEngine
 from src.agent.LLM.engine_catalog import EngineCatalog
+from src.agent.LLM.ollama_client import OllamaClient
 from src.agent.harness.harness import Harness
 from src.agent.harness.role import RoleRegistry
 from src.database.database import Database
@@ -59,6 +60,8 @@ class JobSeeker:
                                listener=self.hub.publish)
         self.profiles = ProfileRepository(self.db)
         self.onboarding = Onboarding(self.harness, self.profiles, self.settings, self.paths, LibreOffice())
+        # ponytail: the VectorStore joins here with its first user (the answer shortlist, A; mail, M2)
+        self.ollama = OllamaClient(device=lambda: self.settings.preference("local_ai_device"))
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
@@ -68,7 +71,7 @@ class JobSeeker:
         app = Flask(__name__, template_folder=str(ROOT / "templates"), static_folder=str(ROOT / "static"))
         app.config["MAX_CONTENT_LENGTH"] = MAX_CV_BYTES + 1024 * 1024  # the largest request: a CV upload
         app.before_request(self._guard)
-        app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding,
+        app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding, self.ollama,
                                             self._settings_changed).blueprint)
         app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)

@@ -778,11 +778,25 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       `start(on_done)` hears a run's result before its end is announced. Checked on an invented
       CV that states a nationality (NB-13): Claude Code 6.1 s and Codex 13.1 s, both valid, both
       asked about work authorisation instead of answering it from the CV.
-- [ ] F7 `OllamaClient` (loopback only, local models only, contract 1: Laya decisions through
+- [x] F7 `OllamaClient` (loopback only, local models only, contract 1: Laya decisions through
       `/v1/systemone`, the judge's chat through `/api/chat` with a JSON schema, embeddings, which
       device Ollama uses) and `VectorStore` (embedding table,
       cosine search, FTS5 fallback); Settings: decision model, judge model, embedding model, local AI device,
       Ollama status.
+      Done 2026-12-05: `src/agent/LLM/ollama_client.py` and `src/agent/tools/vector_store.py`, the
+      `embedding_text` FTS5 table, four preferences (decision, judge and embedding model, device)
+      and Settings' Local AI panel (models from what Ollama has installed, its version, and where
+      each loaded model runs). The client refuses an address other than this computer and any
+      model Ollama would run in the cloud, before sending anything. Embeddings carry each model's
+      query or document prefix (S8). Vectors are stored normalised; a changed text or a new
+      embedding model is embedded again, and until then (or while Ollama is off) word search
+      stands in. Found on the way: Ollama keeps a loaded model where it is whatever the options
+      say (`num_gpu` 0 moves it to the processor, but neither leaving it out nor -1 brings it
+      back), so after the device setting changes the client unloads the models it used and they
+      load again where the setting wants them; Laya's endpoint ignores options, so the device
+      setting does not reach it. Live: Laya, embeddinggemma and gemma4:e4b through the client,
+      all on the GPU, and the switch to the processor and back. The vector store joins
+      `JobSeeker` with its first user (the answer shortlist, A; mail, M2).
 
 ### Phase 2: discovery
 

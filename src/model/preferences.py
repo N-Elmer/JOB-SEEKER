@@ -5,6 +5,7 @@ nothing is saved. Engine choices are kept apart, by EngineCatalog."""
 from __future__ import annotations
 
 TIME = {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}  # 24-hour HH:MM
+MODEL = {"type": "string", "pattern": "^[A-Za-z0-9._:/-]{1,100}$"}  # an Ollama model name
 
 # key: (default, JSON schema of a saved value)
 PREFERENCES = {
@@ -16,6 +17,12 @@ PREFERENCES = {
     "paused": (False, {"type": "boolean"}),  # background work held; what the user starts still runs
     "daily_run_budget": (40, {"type": "integer", "minimum": 0, "maximum": 1000}),  # ponytail: 40 is a guess
     "console_view": ("readable", {"enum": ["readable", "raw"]}),  # the Console's view when it opens
+    # the local models (Ollama, F7); chosen in S7 and S8. A new embedding model needs its vectors made
+    # again, and for mail a clean replay before it applies (contract 5)
+    "decision_model": ("laya", MODEL),
+    "judge_model": ("gemma4:e4b", MODEL),
+    "embedding_model": ("embeddinggemma", MODEL),
+    "local_ai_device": ("auto", {"enum": ["auto", "cpu"]}),  # auto: Ollama uses the GPU when there is room
 }
 SCHEMA = {"type": "object", "properties": {k: s for k, (_, s) in PREFERENCES.items()}, "additionalProperties": False}
 

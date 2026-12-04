@@ -31,6 +31,21 @@
     <div class="actions"><button type="submit">Save background work</button></div>
   </form>
 
+  <form id="local" aria-labelledby="local-title">
+    <h2 id="local-title">Local AI (Ollama)</h2>
+    <p class="hint">These models run on this computer only; your mail is read by them and never sent
+      to the cloud for this. Install a model with <code>ollama pull &lt;name&gt;</code>.</p>
+    <p class="hint" id="ollama-state"></p>
+    <label>Decision model (sorts mail quickly) <select name="decision_model"></select></label>
+    <label>Judge model (reads job mail whole) <select name="judge_model"></select></label>
+    <label>Embedding model (finds similar texts) <select name="embedding_model"></select></label>
+    <fieldset><legend>Device</legend>
+      <label class="check"><input type="radio" name="local_ai_device" value="auto"> Automatic (the graphics card when there is room)</label>
+      <label class="check"><input type="radio" name="local_ai_device" value="cpu"> Processor only</label>
+    </fieldset>
+    <div class="actions"><button type="submit">Save local AI</button></div>
+  </form>
+
   <form id="general" aria-labelledby="general-title">
     <h2 id="general-title">This computer</h2>
     <label class="check"><input type="checkbox" name="autostart"> Start Job Seeker with the computer, in the tray</label>

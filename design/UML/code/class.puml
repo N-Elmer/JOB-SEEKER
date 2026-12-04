@@ -123,10 +123,11 @@ package "src/agent/LLM" {
   }
   class RunEvent
   class OllamaClient {
-    +decide(state, questions)
-    +chat(messages, schema)
-    +embed(texts)
-    +device(): str
+    +status(): running, models, loaded
+    +models(): local or cloud
+    +decide(model, state, questions)
+    +chat(model, system, user, schema)
+    +embed(model, texts, as_query)
   }
 }
 
@@ -174,8 +175,10 @@ package "src/agent/tools" {
   }
   class HonestyCheck
   class VectorStore {
-    +add(kind, ref, text)
+    +add(kind, items): embedded
+    +remove(kind, ref)
     +nearest(kind, text, k)
+    +words(kind, text, k): FTS5 fallback
   }
   abstract class JobSource {
     +fetch(search): list
@@ -300,6 +303,8 @@ JobSeeker *-- NotificationCenter
 JobSeeker *-- MailWatcher
 JobSeeker *-- Autostart
 JobSeeker *-- Onboarding
+JobSeeker *-- OllamaClient : device setting
+ApiBlueprint --> OllamaClient : status
 JobSeeker *-- ProfileController
 Onboarding --> Harness : profile role
 Onboarding --> ProfileRepository

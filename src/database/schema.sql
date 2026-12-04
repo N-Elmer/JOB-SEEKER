@@ -210,6 +210,11 @@ CREATE TABLE IF NOT EXISTS embedding (
     PRIMARY KEY (kind, ref_id)
 );
 
+-- the same texts for full-text search, the fallback while Ollama is not running (F7)
+CREATE VIRTUAL TABLE IF NOT EXISTS embedding_text USING fts5(
+    kind UNINDEXED, ref_id UNINDEXED, text, tokenize = 'unicode61 remove_diacritics 2'
+);
+
 CREATE TABLE IF NOT EXISTS decision (
     id INTEGER PRIMARY KEY,
     job_id INTEGER NOT NULL REFERENCES job(id),

@@ -6,7 +6,7 @@ class SettingsPage {
     this.api = api;
     this.engines = [];
     this.forms = { engine: document.getElementById("engine"), background: document.getElementById("background"),
-                   general: document.getElementById("general") };
+                   local: document.getElementById("local"), general: document.getElementById("general") };
     this.forms.engine.addEventListener("change", (e) => {
       if (e.target.name === "engine") this.fillModels();
       if (e.target.name === "engine" || e.target.name === "model") this.fillEfforts();
@@ -14,6 +14,7 @@ class SettingsPage {
     this.forms.engine.addEventListener("submit", (e) => this.save(e, "/api/settings/engine", () => this.engineChoice()));
     this.forms.background.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.background()));
     this.forms.general.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.general()));
+    this.forms.local.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.local()));
   }
 
   note(text) {
@@ -43,6 +44,7 @@ class SettingsPage {
     document.getElementById("held").textContent = s.held
       ? `Background work is held now: ${s.held}.`
       : `${s.budget_left} background runs left today.`;
+    this.showLocal(s.ollama, p);
     gen.autostart.checked = s.autostart;
     gen.console_view.value = p.console_view;
   }
@@ -127,6 +129,27 @@ class SettingsPage {
     return { paused: f.paused.checked, search_every_hours: Number(f.search_every_hours.value),
              quiet_hours: f.quiet.checked ? { from: f.quiet_from.value, to: f.quiet_to.value } : null,
              daily_run_budget: Number(f.daily_run_budget.value) };
+  }
+
+  showLocal(ollama, p) {
+    const f = this.forms.local.elements, names = ollama.models.filter((m) => m.local).map((m) => m.name);
+    for (const key of ["decision_model", "judge_model", "embedding_model"]) {
+      const installed = names.includes(p[key]) || names.includes(`${p[key]}:latest`);
+      f[key].replaceChildren(...names.map((n) => new Option(n, n)));
+      if (!installed) f[key].prepend(new Option(`${p[key]} (not installed)`, p[key]));
+      f[key].value = installed && !names.includes(p[key]) ? `${p[key]}:latest` : p[key];
+    }
+    f.local_ai_device.value = p.local_ai_device;
+    const loaded = ollama.loaded.map((m) => `${m.name} on ${m.processor}`).join(", ");
+    document.getElementById("ollama-state").textContent = ollama.running
+      ? `Ollama ${ollama.version} is running; ${names.length} local models installed; ${loaded ? "loaded now: " + loaded : "none loaded now"}.`
+      : `Ollama is not running (${ollama.error}). Until it runs, mail is sorted by header rules only and replies may be missed.`;
+  }
+
+  local() {
+    const f = this.forms.local.elements;
+    return { decision_model: f.decision_model.value, judge_model: f.judge_model.value,
+             embedding_model: f.embedding_model.value, local_ai_device: f.local_ai_device.value };
   }
 
   general() {

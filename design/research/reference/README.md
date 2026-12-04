@@ -281,6 +281,20 @@ default).
   did not all carry over. A plain-code rule (mail naming one of the user's applications is never
   forgotten) covered the miss that mattered. Details in the plan, S7 step 5.
 
+## Ollama from the app (F7)
+
+Measured 2026-12-05 with Ollama 0.40.15.
+
+- `GET /api/tags` lists installed models; a cloud model has `remote_host` or a name ending in
+  `cloud`, and the app refuses both. `GET /api/ps` gives `size` and `size_vram` per loaded model:
+  equal means all on the GPU, 0 means the processor.
+- Device: `options.num_gpu: 0` loads a model on the processor (it reloads a model loaded on the
+  GPU). The other way does not happen by itself: with `num_gpu` left out or -1, a model loaded on
+  the processor stays there until it is unloaded. `POST /api/generate {"model", "keep_alive": 0}`
+  unloads any model, embedding models included (`done_reason: "unload"`).
+- On the GPU: Laya and embeddinggemma answer warm calls in well under a second; gemma4:e4b's
+  first call without thinking took about 12 s, loading included.
+
 ## Embedding models (S8)
 
 Measured 2026-12-04 with Ollama 0.40.15 on the invented set in `spikes/s8/data.py` (numbers in the

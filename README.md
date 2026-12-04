@@ -57,7 +57,9 @@ from its own pages (F1), finds your Claude Code and Codex with their models and 
 replayed on the Console page, with buttons to test each CLI (F4), and lives in the tray, can
 start with your computer and has a Settings page (F5), and sets up your profile from your CV:
 the profile agent asks a few questions, drafts your profile, job searches and form answers, and
-you approve each answer before it is ever used (F6). Next: the local AI client (F7).
+you approve each answer before it is ever used (F6), and talks to Ollama on this computer for
+the local models, shown with their status in Settings (F7). Phase 1, the foundation, is
+complete. Next: finding jobs (Phase 2).
 
 ## Requirements
 

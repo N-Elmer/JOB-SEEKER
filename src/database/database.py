@@ -35,4 +35,5 @@ class Database:
 
     def tables(self) -> list[str]:
         with self.connect() as con:
-            return [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")]
+            return [r[0] for r in con.execute("SELECT name FROM pragma_table_list WHERE schema = 'main' AND type IN "
+                                              "('table', 'virtual') AND name NOT LIKE 'sqlite_%' ORDER BY name")]

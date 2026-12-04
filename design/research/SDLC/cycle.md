@@ -78,4 +78,7 @@ console view), and background runs held while paused or in quiet hours; checked 
 37 tests (4 live). F6 done: CV upload (Word, or PDF through LibreOffice), the profile role's
 rounds of questions, the draft checked and saved by the user with each answer approved on its own,
 and an engine per role in Settings; the profile role checked live on both CLIs with an invented
-CV. 46 tests (6 live). Next: F7 (Ollama client and vector store).
+CV. 46 tests (6 live). F7 done: the Ollama client (this computer and local models only; Laya,
+the judge's chat, embeddings with prefixes; the device setting really moves models) and the
+vector store with its word-search fallback; Settings shows Ollama and the local models. 52 tests
+(7 live). Phase 1 complete. Next: Phase 2, D1 (source register and job board adapters).

@@ -182,6 +182,12 @@ entity embedding {
   vector (float32 blob)
   text_hash
 }
+entity embedding_text {
+  kind
+  ref_id
+  --
+  text (FTS5, the fallback search)
+}
 entity mail_decision {
   *message_id
   --
