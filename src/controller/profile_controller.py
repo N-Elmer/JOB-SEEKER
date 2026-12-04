@@ -16,5 +16,5 @@ class ProfileController:
         bp.get("/")(self.start)
 
     def start(self):
-        """Onboarding until a profile is saved. ponytail: then the console, until the Inbox exists (D6)."""
-        return redirect("/console" if self.profiles.searches() else "/profile")
+        """Onboarding until a profile is saved, then the Inbox."""
+        return redirect("/inbox" if self.profiles.searches() else "/profile")

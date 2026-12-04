@@ -34,6 +34,7 @@ from src.agent.tools.sources.careers import CareersFinder, CareersPageSource
 from src.agent.tools.sources.fetcher import Fetcher
 from src.controller.companies_controller import CompaniesController
 from src.controller.console_controller import ConsoleController
+from src.controller.inbox_controller import InboxController
 from src.controller.profile_controller import ProfileController
 from src.controller.settings_controller import SettingsController
 from src.agent.tools.vector_store import VectorStore
@@ -45,7 +46,8 @@ from src.database.settings_repository import SettingsRepository
 from src.service.autostart import ICON, Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import MAX_CV_BYTES, Onboarding
-from src.service.tray import Tray, claim_name, session_bus
+from src.service.scheduler import Scheduler
+from src.service.tray import DesktopNotifier, Tray, claim_name, session_bus
 from src.service.intake import JobIntake
 from src.service.matcher import Matcher
 from src.service.watchlist import Watchlist
@@ -80,10 +82,13 @@ class JobSeeker:
         self.sources = {s.name: s(self.fetcher) for s in (*ATS, *BOARDS, CareersPageSource)}
         self.source_register = SourceRepository(self.db)
         self.source_register.sync(self.sources.values())
+        self.intake = JobIntake(self.jobs, self.vectors, self.profiles, self.source_register, self.sources)
         self.watchlist = Watchlist(CompanyRepository(self.db), CareersFinder(self.fetcher, self.sources), self.sources,
-                                   self.source_register, self.harness, self.profiles, self.settings,
-                                   JobIntake(self.jobs, self.vectors, self.profiles, self.source_register, self.sources))
+                                   self.source_register, self.harness, self.profiles, self.settings, self.intake)
         self.matcher = Matcher(self.harness, self.jobs, self.profiles)
+        self._notifier: DesktopNotifier | None = None
+        self.scheduler = Scheduler(self.sources, self.source_register, self.watchlist, self.intake, self.matcher,
+                                   self.harness, self.profiles, self.settings, self._notify, self._settings_changed)
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
@@ -95,10 +100,11 @@ class JobSeeker:
         app.before_request(self._guard)
         app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding, self.ollama,
                                             self.source_register, self.watchlist, self.jobs, self.matcher,
-                                            self._settings_changed).blueprint)
+                                            self.scheduler, self._settings_changed).blueprint)
         app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(CompaniesController(self.token).blueprint)
+        app.register_blueprint(InboxController(self.token).blueprint)
         app.register_blueprint(SettingsController(self.token).blueprint)
         return app
 
@@ -126,16 +132,20 @@ class JobSeeker:
             if bus:
                 self.thunderbird = Thunderbird.find()
                 self._tray = Tray(bus, self._menu, ICON)
+                self._notifier = DesktopNotifier(bus, ICON, lambda: webbrowser.open(self.address + "inbox"))
                 threading.Thread(target=self._server.serve_forever, daemon=True, name="web").start()
+                self.scheduler.start()
                 if not minimized:
                     webbrowser.open(self.address)
                 self._tray.run()
                 self._server.shutdown()
             else:
+                self.scheduler.start()
                 self._server.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
+            self.scheduler.stop()
             for run_id in self.harness.active():  # no CLI outlives the app
                 self.harness.cancel(run_id)
             self._server.server_close()
@@ -143,7 +153,9 @@ class JobSeeker:
     def _menu(self) -> list:
         """The tray menu, read each time the desktop shows it."""
         paused = self.settings.preference("paused")
+        searching = self.scheduler.status["running"]
         items = [("Open Job Seeker", lambda: webbrowser.open(self.address)),
+                 ("Searching for jobs…" if searching else "Search for jobs now", None if searching else self.scheduler.search_now),
                  ("Resume background work" if paused else "Pause background work", self._toggle_pause),
                  (None, None),
                  ("Agent console", lambda: webbrowser.open(self.address + "console"))]
@@ -155,6 +167,10 @@ class JobSeeker:
     def _toggle_pause(self) -> None:
         self.settings.set("paused", not self.settings.preference("paused"))
         self._settings_changed()
+
+    def _notify(self, title: str, body: str) -> None:
+        if self._notifier:
+            self._notifier.notify(title, body)
 
     def _settings_changed(self) -> None:
         if self._tray:

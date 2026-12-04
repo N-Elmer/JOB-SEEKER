@@ -172,7 +172,7 @@ package "src/agent/harness" {
     +cancel(run_id)
     +replay(run_id): events
     +budget_left(): int
-    +held(): reason or None
+    +held(budget): reason or None
   }
   class ApprovalService {
     +approve(job, tailoring, answers): Approval
@@ -263,7 +263,12 @@ package "src/agent/tools" {
 }
 
 package "src/service" {
-  class Scheduler
+  class Scheduler {
+    +start() / stop()
+    +due(): bool
+    +search_now(): bool
+    +state(): last round, next
+  }
   class Tray {
     +run()
     +refresh()
@@ -277,7 +282,9 @@ package "src/service" {
   abstract class Notifier {
     +send(event)
   }
-  class DesktopNotifier
+  class DesktopNotifier {
+    +notify(title, body)
+  }
   class TelegramNotifier
   class EmailNotifier
   class TelegramBot
@@ -331,6 +338,9 @@ package "src/controller + src/API" {
   class CompaniesController {
     +page()
   }
+  class InboxController {
+    +page()
+  }
   class ApiBlueprint {
     +runs()
     +events(run_id)
@@ -371,6 +381,16 @@ SourceRepository ..> JobSource : register: terms, switch
 JobSeeker *-- SourceRepository
 JobSeeker *-- Watchlist
 JobSeeker *-- CompaniesController
+JobSeeker *-- InboxController
+Scheduler --> JobSource : boards, min_hours
+Scheduler --> Watchlist : check(background)
+Scheduler --> JobIntake : every board read
+Scheduler --> Matcher : batches
+Scheduler --> Harness : held()
+Scheduler --> SettingsRepository : last round, last reads
+Scheduler ..> DesktopNotifier : notify (through JobSeeker)
+ApiBlueprint --> Scheduler : Search now
+Tray ..> Scheduler : Search now
 Watchlist --> CompanyRepository
 Watchlist --> JobIntake : every read
 JobSeeker *-- Matcher

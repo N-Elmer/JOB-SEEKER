@@ -69,7 +69,11 @@ careers page, and Job Seeker finds its job board or reads its careers page with 
 filtered by your locations, your words and closeness to your CV, every filtered job kept with
 its reason (D4). Each kept job is then scored against your CV by the match agent, with its
 reasons, your gaps, and flags for likely ghost jobs, scams and places you cannot work from (D5).
-Next: the schedule, the Inbox and notifications (D6).
+All of this runs on its own every few hours (and catches up after the computer was off), or at
+once with Search now in the tray or the Inbox; each job board is read no more often than its terms
+allow. The Inbox shows your matches best first, each credited to the board it came from, and a
+desktop notification tells you when new ones arrive (D6). Phase 2 is complete. Next: tailoring
+your CV for a job and reviewing it (Phase 3).
 
 ## Requirements
 

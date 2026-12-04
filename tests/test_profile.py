@@ -140,7 +140,7 @@ class ProfileTest(unittest.TestCase):
         p = self.get("/api/profile").json
         self.assertEqual([(a["key"], a["usable"]) for a in p["answers"]], [("languages", True), ("notice_period", False)])
         self.assertIsNone(p["onboarding"]["draft"])
-        self.assertEqual(self.get("/").headers["Location"], "/console")
+        self.assertEqual(self.get("/").headers["Location"], "/inbox")
         body["answers"][0]["answer"] = "English and French"  # still ticked: the user approves the new text
         body["answers"][1]["approved"] = True
         self.post("/api/profile", body)

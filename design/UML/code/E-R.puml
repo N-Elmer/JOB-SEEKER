@@ -45,6 +45,7 @@ entity source {
   *id
   --
   name
+  label
   kind (ats/api/careers)
   terms_url
   terms_checked_on

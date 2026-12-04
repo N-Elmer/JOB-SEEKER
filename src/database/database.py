@@ -10,7 +10,8 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 # columns added to a table after it was first made: (table, column, declaration). CREATE TABLE IF NOT
 # EXISTS leaves an older table as it was, so these are added to it at start.
 ADDED = (("job", "company", "TEXT"), ("job", "remote", "INTEGER"), ("job", "prefilter_score", "REAL"),
-         ("job", "filter_reason", "TEXT"), ("job", "duplicate_of", "INTEGER REFERENCES job(id)"))
+         ("job", "filter_reason", "TEXT"), ("job", "duplicate_of", "INTEGER REFERENCES job(id)"),
+         ("source", "label", "TEXT"))
 
 
 class Database:

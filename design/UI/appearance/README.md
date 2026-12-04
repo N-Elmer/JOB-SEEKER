@@ -30,4 +30,7 @@ right, readable or raw), Settings and Profile (one column of panels; Profile's n
 the onboarding steps, and its repeated rows, searches and answers, are separated by thin lines)), and
 Companies (the add form in a panel, then one panel per watched company with its feed in muted
 text, its buttons on the first line, and its last read as a scrolling list of linked job titles;
-errors in the error colour).
+errors in the error colour), and the Inbox (a search panel, then a row of tab buttons, the chosen
+one outlined in the accent colour, each with its count; one panel per job: the linked title with
+the score in bold on the right, company and place in muted text, reasons and gaps as short lists,
+flags in the warning colour, the source credit last in muted text).

@@ -23,6 +23,7 @@ from src.service.autostart import Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import Onboarding, OnboardingError
 from src.service.matcher import Matcher, MatchError
+from src.service.scheduler import Scheduler
 from src.service.watchlist import Watchlist, WatchlistError
 
 KEEPALIVE = 15  # seconds between comments that keep an idle stream open
@@ -57,11 +58,11 @@ PROFILE = _obj({
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
                  ollama: OllamaClient, sources: SourceRepository, watchlist: Watchlist, jobs: JobRepository,
-                 matcher: Matcher, on_change: Callable[[], None] = lambda: None):
+                 matcher: Matcher, scheduler: Scheduler, on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
         self.onboarding, self.ollama, self.sources, self.watchlist, self.jobs = onboarding, ollama, sources, watchlist, jobs
-        self.matcher = matcher
+        self.matcher, self.scheduler = matcher, scheduler
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -86,6 +87,8 @@ class ApiBlueprint:
         bp.get("/companies/suggestions")(self.suggestions)
         bp.get("/jobs")(self.job_list)
         bp.post("/jobs/match")(self.match)
+        bp.get("/search")(self.search_state)
+        bp.post("/search")(self.search)
         bp.post("/companies/suggest")(self.suggest)
         bp.post("/companies/suggestions/add")(self.add_suggestion)
         bp.post("/companies/suggestions/dismiss")(self.dismiss_suggestion)
@@ -248,13 +251,24 @@ class ApiBlueprint:
 
     def job_list(self):
         """Stored jobs, newest first (?state=discovered|filtered_out|scored|..., ?limit=n up to 1000),
-        each with its match when scored, the count in each state, and the matcher's state. The
-        Inbox (D6) reads these."""
+        each with its match when scored and its source's credit (contract 4), the count in each state,
+        and the matcher's state. The Inbox (D6) reads these."""
         limit = min(max(request.args.get("limit", 200, type=int), 1), 1000)
         jobs = self.jobs.recent(request.args.get("state"), limit)
         matches = self.jobs.matches([j.id for j in jobs])
+        sources = {r["id"]: {k: r[k] for k in ("name", "label", "attribution", "terms_url")} for r in self.sources.all()}
         return jsonify(counts=self.jobs.counts(), matching=self.matcher.state(),
-                       jobs=[dict(asdict(j), match=asdict(matches[j.id]) if j.id in matches else None) for j in jobs])
+                       jobs=[dict(asdict(j), match=asdict(matches[j.id]) if j.id in matches else None,
+                                  source=sources.get(j.source_id)) for j in jobs])
+
+    def search_state(self):
+        return jsonify(self.scheduler.state())
+
+    def search(self):
+        """A search round now (the Inbox's Search now): sources, intake, then matching."""
+        if not self.scheduler.search_now():
+            abort(409, "a search is running already")
+        return jsonify(started=True), 202
 
     def match(self):
         """Score the next few kept jobs with the match role."""

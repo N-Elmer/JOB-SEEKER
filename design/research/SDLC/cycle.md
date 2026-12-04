@@ -102,4 +102,10 @@ gaps, ghost, scam and location flags; scored or archived under the user's bar), 
 both CLIs with invented jobs and end to end on real job boards. 82 tests (12 live). Next: D6
 (scheduler, Inbox, notifications). UAE sources, asked by the user: Dubai Careers, Oracle Recruiting
 Cloud and Teamtailor added (with a describe step for sources whose list is short); the rest of the
-UAE's job sites checked and left out with their reasons. 84 tests (12 live).
+UAE's job sites checked and left out with their reasons. 84 tests (12 live). D6 done: the scheduler
+(rounds every few hours with catch-up after the computer was off; each source's least time between
+reads kept; background rounds held while paused, in quiet hours, and their matching by the daily
+budget), Search now in the tray and the Inbox, desktop notifications, and the Inbox page with each
+job's source credited. Checked live: a catch-up round over seven real boards and 5 match batches.
+87 tests (12 live). Phase 2 is complete: the MVP loop (find, filter, score, show) runs. Next:
+Phase 3, T1 (`CvDocument`).

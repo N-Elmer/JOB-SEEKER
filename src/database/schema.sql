@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS search (
 CREATE TABLE IF NOT EXISTS source (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
+    label TEXT,
     kind TEXT NOT NULL CHECK (kind IN ('ats', 'api', 'careers')),
     terms_url TEXT, terms_checked_on TEXT, attribution TEXT,
     enabled INTEGER NOT NULL DEFAULT 1

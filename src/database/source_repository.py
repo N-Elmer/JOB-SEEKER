@@ -15,10 +15,10 @@ class SourceRepository:
         """Insert new sources and refresh the terms of known ones; `enabled` is the user's and stays."""
         with self.db.connect() as con:
             con.executemany(
-                "INSERT INTO source (name, kind, terms_url, terms_checked_on, attribution) VALUES (?, ?, ?, ?, ?) "
-                "ON CONFLICT (name) DO UPDATE SET kind = excluded.kind, terms_url = excluded.terms_url, "
+                "INSERT INTO source (name, label, kind, terms_url, terms_checked_on, attribution) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT (name) DO UPDATE SET label = excluded.label, kind = excluded.kind, terms_url = excluded.terms_url, "
                 "terms_checked_on = excluded.terms_checked_on, attribution = excluded.attribution",
-                [(s.name, s.kind, s.terms_url, s.terms_checked_on, s.attribution) for s in sources])
+                [(s.name, s.label, s.kind, s.terms_url, s.terms_checked_on, s.attribution) for s in sources])
 
     def all(self) -> list[dict]:
         with self.db.connect() as con:

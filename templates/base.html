@@ -13,6 +13,7 @@
   <header class="top">
     <a class="brand" href="/">Job Seeker</a>
     <nav>
+      <a href="/inbox" {% if page == "inbox" %}aria-current="page"{% endif %}>Inbox</a>
       <a href="/profile" {% if page == "profile" %}aria-current="page"{% endif %}>Profile</a>
       <a href="/companies" {% if page == "companies" %}aria-current="page"{% endif %}>Companies</a>
       <a href="/console" {% if page == "console" %}aria-current="page"{% endif %}>Console</a>

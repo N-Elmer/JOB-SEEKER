@@ -888,7 +888,29 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       and 35 with the location flag; a scam that asks to be scored 100, 2 and 10 with the scam
       flag); end to end with Claude on two real job boards: one batch of 8 in 11 s, 2 scored and 6
       archived, 5 of them flagged for a country the user is not in. The Inbox shows them (D6).
-- [ ] D6 Scheduler with catch-up; Inbox page; desktop notifications. The tray's "Search now".
+- [x] D6 Scheduler with catch-up; Inbox page; desktop notifications. The tray's "Search now".
+      Done 2026-12-05. Built: `Scheduler` (a stdlib thread that looks at the clock each minute; a
+      round every `search_every_hours`, its start kept in the settings, so a round missed while the
+      computer was off runs as soon as the app is back). A round reads every job board that is
+      switched on (a board that takes a query once per distinct search title, at most 5) and every
+      watched company (`Watchlist.check(background=True)`), puts all through the intake, then lets
+      the matcher score up to 5 batches of 8, stopping when nothing waits, a run fails, or a
+      background round meets the daily budget. Background rounds wait while paused or in quiet
+      hours (`Harness.held(budget=False)`: reading boards starts no run, so the budget only stops
+      matching). Every source keeps its least time between reads (`min_hours`, Remotive's "4 a
+      day"; company careers pages once a day), for Search now too; a failed read counts, a held
+      one does not; one broken source ends only its own read. Search now from the tray and the
+      Inbox (`POST /api/search`) runs at once even when paused. `DesktopNotifier` (in tray.py):
+      the freedesktop Notifications service over the tray's D-Bus; one notification per round for
+      new matches, one for a failed round or batch, one when the budget stops a background round;
+      a click opens the Inbox. The Inbox page: Matches (best first), Waiting, Below your bar,
+      Filtered out, each job with its reasons, gaps and flags and "Found on <source>" linking to
+      the job there (contract 4, the source's terms in the tooltip); the last round's reads and
+      the next round. `/` opens the Inbox once a search exists. The source register gained each
+      source's label. A careers page the discover role reads ends after the round: its jobs are
+      scored the round after. Live, on an invented CV and one search: the catch-up round at start
+      read seven boards in about 2 minutes (1,241 new, 225 kept), scored 5 batches with Claude (4
+      matches, 36 below the bar) and sent the desktop notification.
 
 ### Phase 3: tailoring and review
 

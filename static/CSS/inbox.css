@@ -1,0 +1,21 @@
+.inbox { max-width: 52rem; display: grid; gap: 1rem; }
+.inbox #search, .inbox .list > li {
+  display: grid;
+  gap: 0.4rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+.inbox .muted { color: var(--muted); }
+.inbox .bad { color: var(--bad); }
+.inbox .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.inbox .row h3 { font-size: 1rem; margin: 0 auto 0 0; }
+.inbox .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+.inbox .list ul { margin: 0; padding-left: 1.2rem; }
+.inbox .tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.inbox .tabs [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.inbox .score { font-weight: 600; min-width: 2.5rem; text-align: right; }
+.inbox .flag { color: var(--warn); }
+.inbox p { margin: 0; }
+.inbox #reads ul { margin: 0.4rem 0 0; padding-left: 1.2rem; color: var(--muted); }

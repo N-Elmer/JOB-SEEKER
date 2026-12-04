@@ -182,3 +182,33 @@ class Tray:
             "Menu": GLib.Variant("o", MENU_PATH),
             "ToolTip": GLib.Variant("(sa(iiay)ss)", (self.icon.stem, [], self.title, "")),
         }.get(name)
+
+
+NOTIFY = "org.freedesktop.Notifications"
+NOTIFY_PATH = "/org/freedesktop/Notifications"
+
+
+class DesktopNotifier:
+    """Desktop notifications (D6) over the same D-Bus: the freedesktop Notifications service, which
+    GNOME and KDE provide. A click on one runs `on_click` (the Inbox). Built in the main thread, so
+    the click is heard in the tray's loop; `notify` may be called from any thread."""
+
+    def __init__(self, bus: Gio.DBusConnection, icon: Path, on_click: Callable[[], None]):
+        self.bus, self.icon, self.on_click = bus, str(icon), on_click
+        self.sent: set[int] = set()
+        bus.signal_subscribe(NOTIFY, NOTIFY, "ActionInvoked", NOTIFY_PATH, None, Gio.DBusSignalFlags.NONE, self._action)
+
+    def notify(self, title: str, body: str) -> None:
+        try:
+            reply = self.bus.call_sync(NOTIFY, NOTIFY_PATH, NOTIFY, "Notify",
+                                       GLib.Variant("(susssasa{sv}i)", ("Job Seeker", 0, self.icon, title, body,
+                                                                        ["default", "Open"], {}, -1)),
+                                       GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, 5000, None)
+            self.sent.add(reply.unpack()[0])
+        except GLib.Error as e:  # no notification service: the Inbox still shows everything
+            log.warning("no desktop notification: %s", e.message)
+
+    def _action(self, conn, sender, path, iface, signal_name, params) -> None:
+        note, _key = params.unpack()
+        if note in self.sent:
+            self.on_click()

@@ -108,11 +108,13 @@ class SettingsTest(unittest.TestCase):
         refreshed = []
         self.seeker._tray.refresh = lambda: refreshed.append(1)
         labels = [label for _, label, _ in self.seeker._tray.entries()]
-        self.assertEqual(labels[:2], ["Open Job Seeker", "Pause background work"])
+        self.assertEqual(labels[:3], ["Open Job Seeker", "Search for jobs now", "Pause background work"])
         self.assertEqual(labels[-1], "Quit")
-        self.seeker._tray.click(2)
+        self.seeker._tray.click(3)
         self.assertTrue(self.seeker.settings.preference("paused"))
-        self.assertEqual(self.seeker._tray.entries()[1][1], "Resume background work")
+        self.assertEqual(self.seeker._tray.entries()[2][1], "Resume background work")
+        self.seeker.scheduler.status["running"] = True  # a round is running: no second one from the tray
+        self.assertEqual(self.seeker._tray.entries()[1][1:], ("Searching for jobs…", None))
         self.assertEqual(refreshed, [1])
 
 

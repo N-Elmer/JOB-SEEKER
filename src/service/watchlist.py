@@ -96,9 +96,10 @@ class Watchlist:
         self.checks.pop(company_id, None)
         return self.companies.remove(company_id)
 
-    def check(self, company_id: int) -> dict:
+    def check(self, company_id: int, background: bool = False) -> dict:
         """Read the company's feed now. An ATS board or marked-up postings answer at once; otherwise
-        the discover role starts and the check carries its run id until it ends."""
+        the discover role starts and the check carries its run id until it ends. `background`: the
+        scheduler's read, held like every background run (the role may then raise `Held`)."""
         c = self._company(company_id)
         feed = c.feed
         if not feed:
@@ -123,7 +124,8 @@ class Watchlist:
             numbered = list(links.items())[:MAX_LINKS]
             task = (f"Company: {c.name}\nPage: {c.careers_url}\n\nPage text:\n{text[:MAX_TEXT]}\n\nLinks:\n"
                     + "\n".join(f"[{i}] {u} | {t}" for i, (u, t) in enumerate(numbered, 1)))
-            run_id = self.harness.start("discover", task, on_done=lambda run, out: self._discovered(c, numbered, run, out))
+            run_id = self.harness.start("discover", task, on_done=lambda run, out: self._discovered(c, numbered, run, out),
+                                        background=background)
             self.checks[c.id] = {**self.checks[c.id], "run": run_id}
             return self.checks[c.id]
         except (FetchError, WatchlistError) as e:

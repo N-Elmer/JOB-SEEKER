@@ -45,14 +45,15 @@ class Harness:
         used = self.runs.background_since(midnight.isoformat(timespec="seconds"))
         return max(0, self.settings.preference("daily_run_budget") - used)
 
-    def held(self) -> str | None:
-        """Why a background run may not start now, or None."""
+    def held(self, budget: bool = True) -> str | None:
+        """Why a background run may not start now, or None. `budget=False`: paused or quiet hours only
+        (background work that starts no run, such as reading job boards)."""
         if self.settings.preference("paused"):
             return "background work is paused"
         quiet = self.settings.preference("quiet_hours")
         if quiet and in_window(datetime.now().strftime("%H:%M"), quiet["from"], quiet["to"]):
             return f"quiet hours ({quiet['from']} to {quiet['to']})"
-        if self.budget_left() <= 0:
+        if budget and self.budget_left() <= 0:
             return "the daily budget of background runs is used up"
         return None
 

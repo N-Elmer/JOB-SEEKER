@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Inbox · Job Seeker{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='CSS/inbox.css') }}">
+  <script type="module" src="{{ url_for('static', filename='JS/inbox.js') }}"></script>
+{% endblock %}
+{% block main %}
+<div class="inbox">
+  <h1>Inbox</h1>
+
+  <section id="search" aria-label="Job search">
+    <div class="row">
+      <button type="button" id="search-button">Search now</button>
+      <span id="search-state" class="muted" aria-live="polite">Loading…</span>
+    </div>
+    <details id="reads" hidden><summary>What the last search read</summary><ul></ul></details>
+  </section>
+
+  <div class="tabs" role="group" aria-label="Jobs to show">
+    <button type="button" data-state="scored" aria-pressed="true">Matches</button>
+    <button type="button" data-state="discovered" aria-pressed="false">Waiting to be scored</button>
+    <button type="button" data-state="archived" aria-pressed="false">Below your bar</button>
+    <button type="button" data-state="filtered_out" aria-pressed="false">Filtered out</button>
+  </div>
+  <p class="note" id="note" role="status"></p>
+  <ul id="jobs" class="list"></ul>
+</div>
+{% endblock %}
