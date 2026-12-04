@@ -1,8 +1,6 @@
 // The Console page: every agent run, replayed from its log or followed live, readable or raw.
 import { ApiClient, el } from "./common.js";
 
-const RAW_KEY = "console.raw";
-
 class ConsolePage {
   constructor(api) {
     this.api = api;
@@ -14,11 +12,7 @@ class ConsolePage {
     const $ = (id) => document.getElementById(id);
     this.ui = { runs: $("runs"), events: $("events"), title: $("run-title"), status: $("run-status"),
                 raw: $("raw"), cancel: $("cancel"), note: $("note") };
-    this.ui.raw.checked = localStorage.getItem(RAW_KEY) === "1";
-    this.ui.raw.addEventListener("change", () => {
-      localStorage.setItem(RAW_KEY, this.ui.raw.checked ? "1" : "0");
-      this.redraw();
-    });
+    this.ui.raw.addEventListener("change", () => this.redraw());  // the view it opens with is a setting
     this.ui.cancel.addEventListener("click", () => this.cancel());
     for (const button of document.querySelectorAll("button[data-engine]")) {
       button.addEventListener("click", () => this.test(button.dataset.engine));
@@ -26,7 +20,9 @@ class ConsolePage {
   }
 
   start() {
-    this.loadRuns();
+    const run = Number(new URLSearchParams(location.search).get("run"));  // from Settings' Test buttons
+    if (run) this.select(run);
+    else this.loadRuns();
     const stream = new EventSource("/api/runs/stream");
     stream.onopen = () => { this.note(""); this.loadRuns(); };  // catch up on anything missed
     stream.onerror = () => this.note("Live updates paused; reconnecting.");

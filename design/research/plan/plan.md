@@ -735,12 +735,28 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       the harness left the active set before saving a run's end, so the list could show a
       finished run as running; fixed. `/` opens the console until the Inbox exists (D6). The
       tray entry moves to F5 with the tray. Live: a Claude Code check through the API, ok.
-- [ ] F5 Tray, autostart, start minimised; Settings page (engine, schedule, pause, budget,
+- [x] F5 Tray, autostart, start minimised; Settings page (engine, schedule, pause, budget,
       console mode, autostart). The tray's Console entry (from F4). Tray menu includes "Open Thunderbird" (`Thunderbird.open_for_user`).
       From S6: `Tray` publishes the S6 protocols; Job Seeker's own icon (an SVG found through the
       item's `IconThemePath`); one instance only (a well-known D-Bus name; a second start just opens
       the page); the autostart entry written and removed by the Settings switch, with quoted
       paths, never committed.
+      Done 2026-12-05: `src/service/tray.py` (`Tray`, `session_bus`, `claim_name`),
+      `src/service/autostart.py`, `src/model/preferences.py` (each preference's default and
+      schema), `SettingsController`, the Settings page and `/api/settings`, the icon in
+      `static/icons/`. With a desktop session the tray's GLib loop runs in the main thread and the
+      web server in another; Quit, Ctrl+C and SIGTERM stop both and cancel live runs. One copy per
+      user (the name `local.JobSeeker`): a second start opens the page and leaves. Tray menu: Open
+      Job Seeker, Pause or Resume background work, Agent console, Open Thunderbird (when a
+      profile is found), Quit; Search now joins with the scheduler (D6). The harness now also
+      holds background runs while paused and in quiet hours (contract 8). Settings checks every
+      change against the preferences' schema before saving any of it; the engine is chosen for
+      all roles (per-role rows join with the first role that runs on the saved choice, F6). The
+      Console's view when it opens is the "console mode" setting. A CLI that is installed but
+      does not answer is shown with its problem instead of breaking the page. Live on GNOME:
+      registered with the tray host, menu read and Pause flipped over D-Bus, a second copy left
+      at once, Quit and SIGTERM exited cleanly and released the name; the autostart entry passed
+      `desktop-file-validate` and `gio launch` started the app minimised.
 - [ ] F6 Onboarding: CV upload (DOCX, PDF), profile role questionnaire, target searches, approved
       answers vault (contract 3).
 - [ ] F7 `OllamaClient` (loopback only, local models only, contract 1: Laya decisions through
@@ -762,7 +778,7 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - [ ] D4 Normalise, fingerprint, deduplicate (URL, company + title + location, then
       near-duplicates by embedding), prefilter (location, keywords, similarity to the CV).
 - [ ] D5 Match role: score, reasons, gaps, ghost and scam flags.
-- [ ] D6 Scheduler with catch-up; Inbox page; desktop notifications.
+- [ ] D6 Scheduler with catch-up; Inbox page; desktop notifications. The tray's "Search now".
 
 ### Phase 3: tailoring and review
 

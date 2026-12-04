@@ -1,0 +1,128 @@
+// The Settings page: reads /api/settings, saves each form on its own.
+import { ApiClient, el } from "./common.js";
+
+class SettingsPage {
+  constructor(api) {
+    this.api = api;
+    this.engines = [];
+    this.forms = { engine: document.getElementById("engine"), background: document.getElementById("background"),
+                   general: document.getElementById("general") };
+    this.forms.engine.addEventListener("change", (e) => {
+      if (e.target.name === "engine") this.fillModels();
+      if (e.target.name === "engine" || e.target.name === "model") this.fillEfforts();
+    });
+    this.forms.engine.addEventListener("submit", (e) => this.save(e, "/api/settings/engine", () => this.engineChoice()));
+    this.forms.background.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.background()));
+    this.forms.general.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.general()));
+  }
+
+  note(text) {
+    document.getElementById("note").textContent = text;
+  }
+
+  async load() {
+    let s;
+    try {
+      s = await this.api.get("/api/settings");
+    } catch (err) {
+      return this.note(`Could not load the settings: ${err.message}`);
+    }
+    this.note("");
+    this.engines = s.engines;
+    this.showEngines(s.engine || { engine: "claude", model: null, effort: null });
+    const p = s.preferences, bg = this.forms.background.elements, gen = this.forms.general.elements;
+    bg.paused.checked = p.paused;
+    bg.search_every_hours.value = p.search_every_hours;
+    bg.quiet.checked = Boolean(p.quiet_hours);
+    if (p.quiet_hours) {
+      bg.quiet_from.value = p.quiet_hours.from;
+      bg.quiet_to.value = p.quiet_hours.to;
+    }
+    bg.daily_run_budget.value = p.daily_run_budget;
+    document.getElementById("held").textContent = s.held
+      ? `Background work is held now: ${s.held}.`
+      : `${s.budget_left} background runs left today.`;
+    gen.autostart.checked = s.autostart;
+    gen.console_view.value = p.console_view;
+  }
+
+  showEngines(choice) {
+    const box = document.getElementById("engines");
+    box.replaceChildren(el("legend", "Engine"), ...this.engines.map((e) => {
+      const label = el("label", "", "check");
+      const radio = el("input");
+      Object.assign(radio, { type: "radio", name: "engine", value: e.name, checked: e.name === choice.engine });
+      const state = e.problem ? `installed, but it does not answer: ${e.problem}`
+        : e.installed ? `version ${e.version || "unknown"}, ${e.models.length} models` : "not installed";
+      const test = el("button", "Test");
+      test.type = "button";
+      test.disabled = !e.installed;
+      test.addEventListener("click", () => this.test(e.name));
+      label.append(radio, e.label, el("span", `(${state})`, `engine-state${e.problem || !e.installed ? " bad" : ""}`), test);
+      return label;
+    }));
+    this.fillModels(choice.model);
+    this.fillEfforts(choice.effort);
+  }
+
+  engine() {
+    return this.engines.find((e) => e.name === this.forms.engine.elements.engine.value) || this.engines[0];
+  }
+
+  static options(select, values, chosen, first) {
+    select.replaceChildren(new Option(first, ""), ...values.map((v) => new Option(v, v)));
+    if (chosen && !values.includes(chosen)) select.append(new Option(chosen, chosen));  // a full model name
+    select.value = chosen || "";
+  }
+
+  fillModels(chosen = null) {
+    SettingsPage.options(this.forms.engine.elements.model, this.engine().models.map((m) => m.name), chosen,
+                         "The CLI's default");
+  }
+
+  fillEfforts(chosen = null) {
+    const e = this.engine(), name = this.forms.engine.elements.model.value;
+    const model = e.models.find((m) => m.name === name);
+    SettingsPage.options(this.forms.engine.elements.effort, model ? model.efforts : e.efforts, chosen,
+                         "The CLI's default");
+  }
+
+  engineChoice() {
+    const f = this.forms.engine.elements;
+    return { engine: f.engine.value, model: f.model.value || null, effort: f.effort.value || null };
+  }
+
+  background() {
+    const f = this.forms.background.elements;
+    return { paused: f.paused.checked, search_every_hours: Number(f.search_every_hours.value),
+             quiet_hours: f.quiet.checked ? { from: f.quiet_from.value, to: f.quiet_to.value } : null,
+             daily_run_budget: Number(f.daily_run_budget.value) };
+  }
+
+  general() {
+    const f = this.forms.general.elements;
+    return { autostart: f.autostart.checked, console_view: f.console_view.value };
+  }
+
+  async save(event, path, body) {
+    event.preventDefault();
+    try {
+      await this.api.post(path, body());
+      this.note("Saved.");
+      this.load();
+    } catch (err) {
+      this.note(`Not saved: ${err.message}`);
+    }
+  }
+
+  async test(engine) {
+    try {
+      const { run } = await this.api.post("/api/runs/check", { engine });
+      location.href = `/console?run=${run}`;
+    } catch (err) {
+      this.note(err.message);
+    }
+  }
+}
+
+new SettingsPage(new ApiClient()).load();

@@ -1,0 +1,19 @@
+.settings { max-width: 46rem; display: grid; gap: 1rem; }
+.settings form {
+  display: grid;
+  gap: 0.6rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+.settings fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.settings legend { font-weight: 600; margin-bottom: 0.3rem; }
+.settings .hint { color: var(--muted); margin: 0; }
+.settings .check { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.settings .engine-state { color: var(--muted); }
+.settings .engine-state.bad { color: var(--bad); }
+.settings input, .settings select { font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.4rem; }
+.settings input[type="number"] { width: 5.5rem; }
+.settings .actions { display: flex; gap: 0.5rem; justify-content: flex-end; }

@@ -18,5 +18,12 @@ each page adds only its own layout in its own stylesheet.
 - **Layout:** panels on the page background; wide screens put lists on the left and the chosen
   item on the right, narrow screens stack them.
 
+- **Forms (Settings):** one panel per topic, each saved on its own with its button at the bottom
+  right; the browser's own inputs (number, time, checkbox, radio), with limits on the input so
+  mistakes show before saving; a status line at the top says what was saved or why not.
+- **Icon:** [static/icons/job-seeker.svg](../../../static/icons/job-seeker.svg), a briefcase
+  with a magnifying glass in the accent blue; the same file is the tray icon, the page's favicon
+  and the autostart entry's icon.
+
 Pages so far: [Console](../flow/README.md) (runs on the left; the chosen run's events on the
-right, readable or raw).
+right, readable or raw) and Settings (one column of panels).

@@ -5,6 +5,7 @@ installed, the other one is used and the choice says so, for Settings to show.""
 
 from __future__ import annotations
 
+import subprocess
 from dataclasses import dataclass
 
 from src.agent.LLM.engine import Engine
@@ -35,10 +36,21 @@ class EngineCatalog:
         return [e for e in self.engines.values() if e.installed()]
 
     def describe(self) -> list[dict]:
-        """What Settings shows: each engine, whether it is installed, its version, models and efforts."""
-        return [{"name": e.name, "label": e.label, "installed": e.installed(), "version": e.version(),
-                 "models": [{"name": m.name, "efforts": list(m.efforts), "default_effort": m.default_effort}
-                            for m in e.models()]} for e in self.engines.values()]
+        """What Settings shows: each engine, whether it is installed, its version, models and efforts,
+        and the problem if the CLI is there but does not answer."""
+        out = []
+        for e in self.engines.values():
+            item = {"name": e.name, "label": e.label, "installed": e.installed(), "version": None, "models": [],
+                    "efforts": [], "problem": None}
+            try:
+                item["version"] = e.version()
+                item["models"] = [{"name": m.name, "efforts": list(m.efforts), "default_effort": m.default_effort}
+                                  for m in e.models()]
+                item["efforts"] = list(e.efforts_for(None))  # for the CLI's own default model
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as err:
+                item["problem"] = f"{type(err).__name__}: {err}"[:300]
+            out.append(item)
+        return out
 
     def choice(self, role: str) -> Choice:
         saved = self.settings.get(KEY, {})

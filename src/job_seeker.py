@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import hmac
 import logging
+import threading
+import webbrowser
 
 from flask import Flask, abort, request
 from werkzeug.serving import make_server
@@ -23,20 +25,27 @@ from src.agent.harness.role import RoleRegistry
 from src.database.database import Database
 from src.database.paths import ROOT, Paths
 from src.database.run_repository import RunRepository
+from src.agent.tools.mail.thunderbird import Thunderbird
 from src.controller.console_controller import ConsoleController
+from src.controller.settings_controller import SettingsController
 from src.database.settings_repository import SettingsRepository
+from src.service.autostart import ICON, Autostart
 from src.service.event_hub import EventHub
+from src.service.tray import Tray, claim_name, session_bus
 
 HOST = "127.0.0.1"
 TOKEN_HEADER = "X-Job-Seeker-Token"
 READS = ("GET", "HEAD", "OPTIONS")
+BUS_NAME = "local.JobSeeker"  # one running copy per user; a second start opens the page and leaves
 log = logging.getLogger("job_seeker")
 
 
 class JobSeeker:
-    def __init__(self, paths: Paths, port: int = 8765):
+    def __init__(self, paths: Paths, port: int = 8765, autostart: Autostart | None = None):
         self.paths = paths.create()
         self.port = port
+        self.address = f"http://{HOST}:{port}/"
+        self.autostart = autostart or Autostart()
         self.db = Database(paths.db).migrate()
         self.settings = SettingsRepository(self.db)
         self.token = self.settings.install_token()
@@ -46,12 +55,15 @@ class JobSeeker:
                                listener=self.hub.publish)
         self.app = self._flask()
         self._server = None
+        self._tray: Tray | None = None
+        self.thunderbird: Thunderbird | None = None
 
     def _flask(self) -> Flask:
         app = Flask(__name__, template_folder=str(ROOT / "templates"), static_folder=str(ROOT / "static"))
         app.before_request(self._guard)
-        app.register_blueprint(ApiBlueprint(self.harness, self.hub).blueprint)
-        app.register_blueprint(ConsoleController(self.token).blueprint)
+        app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self._settings_changed).blueprint)
+        app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
+        app.register_blueprint(SettingsController(self.token).blueprint)
         return app
 
     def _guard(self):
@@ -62,18 +74,52 @@ class JobSeeker:
             abort(403, "missing or wrong token")
 
     def run(self, minimized: bool = False) -> None:
-        """Serve until stopped. ponytail: Werkzeug's threaded server, enough for one local user."""
+        """Serve until Quit (tray), Ctrl+C or SIGTERM. With a desktop session: one copy only, the web
+        server in a thread and the tray's loop in this one; without one, the web server alone.
+        `minimized` (at login) opens no page. ponytail: Werkzeug's threaded server, enough for one
+        local user."""
+        bus = session_bus()
+        if bus and not claim_name(bus, BUS_NAME):
+            log.info("Job Seeker is already running at %s", self.address)
+            if not minimized:
+                webbrowser.open(self.address)
+            return
         self._server = make_server(HOST, self.port, self.app, threaded=True)
-        address = f"http://{HOST}:{self.port}/"
-        (log.info if minimized else print)(f"Job Seeker is running at {address}")
+        (log.info if minimized else print)(f"Job Seeker is running at {self.address}")
         try:
-            self._server.serve_forever()
+            if bus:
+                self.thunderbird = Thunderbird.find()
+                self._tray = Tray(bus, self._menu, ICON)
+                threading.Thread(target=self._server.serve_forever, daemon=True, name="web").start()
+                if not minimized:
+                    webbrowser.open(self.address)
+                self._tray.run()
+                self._server.shutdown()
+            else:
+                self._server.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
+            for run_id in self.harness.active():  # no CLI outlives the app
+                self.harness.cancel(run_id)
             self._server.server_close()
 
-    def stop(self) -> None:
-        """Called from another thread (the tray's Quit, F5)."""
-        if self._server:
-            self._server.shutdown()
+    def _menu(self) -> list:
+        """The tray menu, read each time the desktop shows it."""
+        paused = self.settings.preference("paused")
+        items = [("Open Job Seeker", lambda: webbrowser.open(self.address)),
+                 ("Resume background work" if paused else "Pause background work", self._toggle_pause),
+                 (None, None),
+                 ("Agent console", lambda: webbrowser.open(self.address + "console"))]
+        if self.thunderbird:
+            items.append(("Open Thunderbird", lambda: threading.Thread(target=self.thunderbird.open_for_user,
+                                                                        daemon=True).start()))
+        return items + [(None, None), ("Quit", self._tray.quit)]
+
+    def _toggle_pause(self) -> None:
+        self.settings.set("paused", not self.settings.preference("paused"))
+        self._settings_changed()
+
+    def _settings_changed(self) -> None:
+        if self._tray:
+            self._tray.refresh()

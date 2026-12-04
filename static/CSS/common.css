@@ -44,6 +44,7 @@ a { color: var(--accent); }
   border-bottom: 1px solid var(--line);
 }
 .top .brand { font-weight: 600; color: var(--text); text-decoration: none; }
+.top nav { display: flex; gap: 1rem; }
 .top nav a { text-decoration: none; padding: 0.2rem 0; }
 .top nav a[aria-current="page"] { border-bottom: 2px solid var(--accent); }
 main { padding: 1rem; }

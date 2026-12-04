@@ -19,7 +19,7 @@
     <div class="bar">
       <h2 id="run-title">Choose a run</h2>
       <span class="status" id="run-status"></span>
-      <label><input type="checkbox" id="raw"> Raw</label>
+      <label><input type="checkbox" id="raw"{% if raw %} checked{% endif %}> Raw</label>
       <button type="button" id="cancel" hidden>Cancel</button>
     </div>
     <ol id="events" aria-live="polite"></ol>

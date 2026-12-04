@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Settings · Job Seeker{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='CSS/settings.css') }}">
+  <script type="module" src="{{ url_for('static', filename='JS/settings.js') }}"></script>
+{% endblock %}
+{% block main %}
+<div class="settings">
+  <h1>Settings</h1>
+  <p class="note" id="note" role="status">Loading…</p>
+
+  <form id="engine" aria-labelledby="engine-title">
+    <h2 id="engine-title">AI engine</h2>
+    <p class="hint">The command-line tool every agent role runs on, signed in with your own account.
+      If it is missing, the other one stands in.</p>
+    <fieldset id="engines"><legend>Engine</legend></fieldset>
+    <label>Model <select name="model"></select></label>
+    <label>Effort <select name="effort"></select></label>
+    <div class="actions"><button type="submit">Save engine</button></div>
+  </form>
+
+  <form id="background" aria-labelledby="background-title">
+    <h2 id="background-title">Background work</h2>
+    <p class="hint" id="held"></p>
+    <label class="check"><input type="checkbox" name="paused"> Pause background work (what you start still runs)</label>
+    <label>Search for jobs every <input type="number" name="search_every_hours" min="1" max="168" required> hours</label>
+    <label class="check"><input type="checkbox" name="quiet"> Quiet hours: no background work from
+      <input type="time" name="quiet_from" value="22:00"> to <input type="time" name="quiet_to" value="07:00"></label>
+    <label>Background runs a day, at most <input type="number" name="daily_run_budget" min="0" max="1000" required></label>
+    <div class="actions"><button type="submit">Save background work</button></div>
+  </form>
+
+  <form id="general" aria-labelledby="general-title">
+    <h2 id="general-title">This computer</h2>
+    <label class="check"><input type="checkbox" name="autostart"> Start Job Seeker with the computer, in the tray</label>
+    <fieldset><legend>The Console opens in</legend>
+      <label class="check"><input type="radio" name="console_view" value="readable"> Readable view</label>
+      <label class="check"><input type="radio" name="console_view" value="raw"> Raw view</label>
+    </fieldset>
+    <div class="actions"><button type="submit">Save</button></div>
+  </form>
+</div>
+{% endblock %}

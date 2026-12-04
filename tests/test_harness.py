@@ -10,7 +10,7 @@ import time
 import unittest
 from pathlib import Path
 
-from src.agent.harness.harness import BudgetReached, Harness
+from src.agent.harness.harness import Harness, Held
 from src.agent.harness.role import RoleRegistry
 from src.agent.LLM.engine import ClaudeEngine, CodexEngine
 from src.agent.LLM.engine_catalog import EngineCatalog
@@ -165,12 +165,22 @@ class HarnessTest(unittest.TestCase):
         th.join(10)
         self.assertEqual(result["r"][0].status, "cancelled")
 
-    def test_background_runs_stop_at_the_budget_and_user_runs_still_run(self):
+    def test_background_runs_are_held_and_user_runs_still_run(self):
         self.settings.set("daily_run_budget", 1)
         self.script(C_INIT, C_RESULT)
         self.go(background=True)
-        with self.assertRaises(BudgetReached):
+        with self.assertRaisesRegex(Held, "budget"):
             self.harness.run("check", "", background=True)
+        self.assertEqual(self.go()[0].status, "ok")
+        self.settings.set("daily_run_budget", 10)
+        self.settings.set("paused", True)
+        with self.assertRaisesRegex(Held, "paused"):
+            self.harness.run("check", "", background=True)
+        self.settings.set("paused", False)
+        self.settings.set("quiet_hours", {"from": "00:00", "to": "23:59"})  # quiet all day but one minute
+        if self.harness.held():
+            with self.assertRaisesRegex(Held, "quiet hours"):
+                self.harness.run("check", "", background=True)
         self.assertEqual(self.go()[0].status, "ok")
 
     # --- Codex

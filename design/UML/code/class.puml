@@ -49,6 +49,10 @@ package "src/model" {
     +version
     +restore()
   }
+  class Preferences <<module>> {
+    +PREFERENCES: default and schema per key
+    +in_window(now, from, to): bool
+  }
   class Run {
     +status
     +trigger
@@ -69,7 +73,11 @@ package "src/database" {
   class ApplicationRepository
   class MailRepository
   class RunRepository
-  class SettingsRepository
+  class SettingsRepository {
+    +get(key) / set(key, value)
+    +preference(key): saved or default
+    +install_token()
+  }
 }
 
 package "src/agent/LLM" {
@@ -130,6 +138,7 @@ package "src/agent/harness" {
     +cancel(run_id)
     +replay(run_id): events
     +budget_left(): int
+    +held(): reason or None
   }
   class ApprovalService {
     +approve(job, tailoring, answers): Approval
@@ -192,8 +201,15 @@ package "src/agent/tools" {
 
 package "src/service" {
   class Scheduler
-  class Tray
-  class Autostart
+  class Tray {
+    +run()
+    +refresh()
+    +quit()
+  }
+  class Autostart {
+    +enabled(): bool
+    +set(on)
+  }
   class NotificationCenter
   abstract class Notifier {
     +send(event)
@@ -218,7 +234,9 @@ package "src/controller + src/API" {
   class ApplicationsController
   class MailLogController
   class MailLabController
-  class SettingsController
+  class SettingsController {
+    +page()
+  }
   class ConsoleController {
     +page()
   }
@@ -228,6 +246,8 @@ package "src/controller + src/API" {
     +stream(): SSE
     +check(engine)
     +cancel(run_id)
+    +settings() / save_settings()
+    +save_engine()
   }
 }
 
@@ -252,6 +272,13 @@ JobSeeker *-- Scheduler
 JobSeeker *-- Tray
 JobSeeker *-- NotificationCenter
 JobSeeker *-- MailWatcher
+JobSeeker *-- Autostart
+JobSeeker *-- SettingsController
+JobSeeker ..> Tray : menu, one copy (local.JobSeeker)
+ApiBlueprint --> Autostart
+ApiBlueprint ..> Preferences : checks changes
+SettingsRepository ..> Preferences : defaults
+Harness --> SettingsRepository : paused, quiet hours, budget
 JobSeeker *-- EventHub
 JobSeeker *-- ApiBlueprint
 JobSeeker *-- ConsoleController : install token

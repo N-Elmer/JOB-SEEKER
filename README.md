@@ -54,8 +54,8 @@ and no wrong cloud pass on fresh mail), and the local embedding model (S8). Phas
 itself is being built: so far it starts, keeps its database in `data/` and accepts changes only
 from its own pages (F1), finds your Claude Code and Codex with their models and effort levels
 (F2), runs an agent role in an isolated, watched session (F3), and shows every run live or
-replayed on the Console page, with buttons to test each CLI (F4). Next: the tray icon, starting
-with your computer and the Settings page (F5).
+replayed on the Console page, with buttons to test each CLI (F4), and lives in the tray, can
+start with your computer and has a Settings page (F5). Next: onboarding with your CV (F6).
 
 ## Requirements
 
@@ -76,7 +76,8 @@ python3 -m venv --system-site-packages venv   # to see the system's GTK bindings
 . venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.sample .env                           # optional: port and data folder
-python app.py                                 # then open http://127.0.0.1:8765/ (the Console)
+python app.py                                 # opens http://127.0.0.1:8765/ and puts an icon in the tray
+python app.py --minimized                     # tray only, as at login (Settings: start with the computer)
 python -m unittest discover -v -s tests -t .  # the tests, on invented data
 ```
 

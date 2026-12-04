@@ -7,6 +7,7 @@ import json
 import secrets
 
 from src.database.database import Database
+from src.model.preferences import PREFERENCES
 
 
 class SettingsRepository:
@@ -22,6 +23,10 @@ class SettingsRepository:
         with self.db.connect() as con:
             con.execute("INSERT INTO setting (key, value_json) VALUES (?, ?) "
                         "ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json", (key, json.dumps(value)))
+
+    def preference(self, key: str):
+        """A Settings preference, or its default when none is saved."""
+        return self.get(key, PREFERENCES[key][0])
 
     def install_token(self) -> str:
         """The per-install secret every state-changing request must carry (contract 7), made once."""

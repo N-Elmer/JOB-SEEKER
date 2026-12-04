@@ -1,7 +1,8 @@
 """The harness: starts agent runs, records them, keeps the daily budget, cancels on request.
 
-Contract 8: background runs (started by the scheduler) stop at the daily run budget; runs the user
-starts always run. Telling the user the budget is reached is the scheduler's job (D6)."""
+Contract 8: background runs (started by the scheduler) are held while the user has paused them, in
+quiet hours and once the daily run budget is used; runs the user starts always run. Telling the user
+is the scheduler's job (D6)."""
 
 from __future__ import annotations
 
@@ -20,14 +21,14 @@ from src.agent.LLM.run_event import RunEvent
 from src.database.paths import ROOT, Paths
 from src.database.run_repository import RunRepository
 from src.database.settings_repository import SettingsRepository
+from src.model.preferences import in_window
 from src.model.run import Run
 
-BUDGET_KEY, DEFAULT_BUDGET = "daily_run_budget", 40  # ponytail: a guess; Settings changes it (F5)
 MCP_SERVER = ROOT / "src/agent/tools/mcp_server.py"  # arrives with the first role that has tools
 
 
-class BudgetReached(RuntimeError):
-    """Today's background runs used the daily budget."""
+class Held(RuntimeError):
+    """A background run may not start now: paused, quiet hours, or the daily budget is used."""
 
 
 class Harness:
@@ -42,7 +43,18 @@ class Harness:
     def budget_left(self) -> int:
         midnight = datetime.combine(datetime.now().date(), time.min).astimezone(timezone.utc)
         used = self.runs.background_since(midnight.isoformat(timespec="seconds"))
-        return max(0, self.settings.get(BUDGET_KEY, DEFAULT_BUDGET) - used)
+        return max(0, self.settings.preference("daily_run_budget") - used)
+
+    def held(self) -> str | None:
+        """Why a background run may not start now, or None."""
+        if self.settings.preference("paused"):
+            return "background work is paused"
+        quiet = self.settings.preference("quiet_hours")
+        if quiet and in_window(datetime.now().strftime("%H:%M"), quiet["from"], quiet["to"]):
+            return f"quiet hours ({quiet['from']} to {quiet['to']})"
+        if self.budget_left() <= 0:
+            return "the daily budget of background runs is used up"
+        return None
 
     def run(self, role_name: str, task: str, *, background: bool = False, job_id: int | None = None,
             engine: str | None = None, on_event: Callable[[RunEvent], None] | None = None) -> tuple[Run, object]:
@@ -60,8 +72,9 @@ class Harness:
 
     def _prepare(self, role_name, task, background, job_id, engine, on_event) -> AgentRun:
         role = self.roles.get(role_name)
-        if background and self.budget_left() <= 0:
-            raise BudgetReached(f"the daily budget of background runs is used up ({role_name} not started)")
+        reason = self.held() if background else None
+        if reason:
+            raise Held(f"{reason} ({role_name} not started)")
         if engine:
             e = self.catalog.engines[engine]
             if not e.installed():

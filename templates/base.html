@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="job-seeker-token" content="{{ token }}">
   <title>{% block title %}Job Seeker{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='icons/job-seeker.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='CSS/common.css') }}">
   {% block head %}{% endblock %}
 </head>
@@ -13,6 +14,7 @@
     <a class="brand" href="/">Job Seeker</a>
     <nav>
       <a href="/console" {% if page == "console" %}aria-current="page"{% endif %}>Console</a>
+      <a href="/settings" {% if page == "settings" %}aria-current="page"{% endif %}>Settings</a>
     </nav>
   </header>
   <main>{% block main %}{% endblock %}</main>

@@ -72,4 +72,7 @@ logs every line, times out, cancels, keeps the background budget and validates o
 role passed live on Claude Code and Codex. 26 tests (4 live). 2026-12-05: F4 done: the Console
 page (runs list, replay, live stream over server-sent events, readable or raw, cancel, a test
 button per CLI), the JSON API and the shared page look; a live Claude Code check through the API
-passed. 30 tests (4 live). Next: F5 (tray, autostart, Settings).
+passed. 30 tests (4 live). F5 done: the tray icon with its menu, one running copy, autostart
+from Settings, start minimised, the Settings page (engine, pause, schedule, quiet hours, budget,
+console view), and background runs held while paused or in quiet hours; checked live on GNOME.
+37 tests (4 live). Next: F6 (onboarding: CV, profile, searches, answers vault).
