@@ -270,6 +270,11 @@ default).
   even when it is an agency or hiring system and not the employer; asking for "the hiring
   employer, not an agency, job board or hiring software" and a gate rule that exactly one listed
   application is named in the mail brought wrong links from 7 to 1.
+- On 100 fresh labelled messages with the frozen prompt (2026-12-04): 0 wrong cloud passes, but
+  its certainty was 1.0 on every wrong "no" (useless as a threshold), and its kind agreed with the
+  user's no better than Laya's (16 and 18 of 35): prompt gains measured on the set it was tuned on
+  did not all carry over. A plain-code rule (mail naming one of the user's applications is never
+  forgotten) covered the miss that mattered. Details in the plan, S7 step 5.
 
 ## Laya, the local decision model
 

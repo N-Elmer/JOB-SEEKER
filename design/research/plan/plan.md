@@ -303,11 +303,16 @@ in six stages. Stages 1 to 5 run on the user's computer only, in memory.
    (S7: the judge said no to 2 of 63 job emails about the user's own applications); the judge's
    "no" forgets such mail only once replays over the labelled history show it never hits job
    mail. A message that reached the judge only through job words is forgotten when the judge says
-   no, as it would have been without the judge. **Possibly job-related**, listed for the user to
-   confirm, remains for an answer below the judge's certainty bar and for checks when the judge is
-   unavailable (Ollama stopped, model missing, or the device too slow), when the fusion's verdicts
-   apply as before (certain at a score of 0.9 with a job kind). Classification of kept messages
-   uses the judge's kind plus local rules (an attached calendar invite means interview); dates and
+   no, unless it names one of the user's applications (the app's own list, plain code): then it
+   is set aside too (S7 step 5: this kept the one email about the user's own application that the
+   fast stages and the judge both missed, at the cost of about one non-job message a week set
+   aside, always one that names a company the user applied to). **Possibly job-related**, listed
+   for the user to confirm, remains for checks when the judge is unavailable (Ollama stopped,
+   model missing, or the device too slow), when the fusion's verdicts apply as before (certain at
+   a score of 0.9 with a job kind). The judge's certainty is not used as a bar: it was 1.0 on
+   every wrong "no" in S7. Classification of kept messages uses the judge's kind, corrected by
+   the user's feedback (S7: on fresh mail the judge's and Laya's kinds each agreed with the user's
+   on about half of the job mail), plus local rules (an attached calendar invite means interview); dates and
    deadlines come from deterministic code (calendar files, date parsing). The tracker, reminders
    and notifications are updated from this alone.
 6. *Cloud gate* (`CloudGate`, `Redactor`). Tuned for **precision**: only a message the judge
@@ -564,7 +569,7 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       the autostart entry passed `desktop-file-validate` and, launched with `gio launch` as a login
       session does, brought the icon up. Findings in the
       [reference](../reference/README.md#tray-and-autostart-s6).
-- [~] S7 Mail mining accuracy, tested together with the user before any mail code is built on
+- [x] S7 Mail mining accuracy, tested together with the user before any mail code is built on
       it: an invented, labelled message set (recruiting systems, recruiters from personal
       addresses and agencies, scheduling and assessment tools, vague subjects, newsletters, job
       alerts, personal mail, non-English mail). Measure header rules alone, then with Laya
@@ -614,6 +619,34 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       Caveat: the prompt was tuned on these 200.
       Step 5, to close S7: settle outreach with the user, freeze the prompt, then check on 100
       fresh messages the user labels (0 missed and 0 wrong cloud passes targeted).
+      Outreach settled 2026-12-03: of the 14 disputed emails the user kept 13 as job (7 a job
+      site suggesting one role, 5 other, 1 a person) and 1 as an alert. The judge's definitions now
+      follow that line (one specific role put to the user is outreach, even automated or sent in
+      bulk; a list of several roles is an alert). Re-scored on the corrected 200: outreach called
+      no fell from 14 to 11 of 17, own-application mail called no stayed at 2 (both kept, so set
+      aside, not lost), 1 job alert called job (blocked at the gate, which never passes alerts).
+      A rule counting a yes with kind "job alert" as no was tried and dropped: it turned 3 more
+      own-application emails into no. Prompt frozen (fingerprint 94429eeb0cf66f96 in
+      `logs/s7-judge-frozen.log`) before the fresh check. The 5 "other" were newsletters, notices
+      and talent-community mail the user wants kept; left out of the frozen prompt (as a general rule
+      they would let every newsletter through) and left to the feedback loop: a Like on such a
+      sender puts it on the allow list (M6, M7).
+      Step 5 done 2026-12-04: the user labelled 100 fresh messages (50 kept, 30 forgotten with job
+      words, 20 other forgotten; none from the first 200), scored with the frozen prompt (its
+      fingerprint checked). Fast stages alone: 7 of 30 forgotten with job words were job mail
+      (about 228 over two years; retrained on the user's labels they still missed 4 of 18), 22 of
+      50 kept were not job mail, the cloud gate passed 4 with 1 wrong company. With the judge: 3 of
+      those 7 rescued, 2 non-job called job (an alert and an outreach kind, both blocked at the
+      gate), 7 job emails the fast stages kept called no (set aside, not lost), cloud gate 4 passed
+      and **0 wrong**, also against a list like the app's own. Still forgotten: 1 email about the
+      user's own application (an action request) and 3 outreach. The judge's certainty was 1.0 on
+      every wrong "no", and its kind agreed with the user's on 16 of 35 (Laya 18), so the gain in
+      kinds on the first 200 came from tuning on them. Added a plain-code rule: forgotten mail with
+      job words that names one of the user's applications is set aside instead (stage 5). With it,
+      over all 300 labelled messages: **0 emails about the user's own applications lost, 0 wrong
+      cloud passes** on fresh mail; 3 of 35 outreach still forgotten, left to the feedback loop
+      (a Like puts a job site on the allow list); about one non-job message a week set aside.
+      Accepted by the user on these terms; S7 closed.
 - [ ] S8 Embeddings: candidate local embedding models on an invented CV, jobs and form questions;
       check the answer lookup finds paraphrased questions and the prefilter ranks sensibly.
 
@@ -705,7 +738,8 @@ does nothing visible (it hands over to the invisible instance). So, around each 
 - [ ] M3 `LocalTriage` (Laya, four questions), `MailLinker` (embeddings), the logistic combiner
       with its keep bar, the fixed safety net and the 0.9 certain bar (S7); `MailJudge` (Gemma 4
       E4B, thinking on, fixed schema, no tools) over everything kept and everything forgotten
-      with job words, and the set-aside list (S7 step 4); local classification and dates; "possibly job-related" confirmation; Mail
+      with job words, the set-aside list, and the rule that mail naming one of the user's
+      applications is set aside rather than forgotten (S7 steps 4 and 5); local classification and dates; "possibly job-related" confirmation; Mail
       log page. Before building: test the whole concept with the user (missed messages and
       wrongly passed messages, contract 5).
 - [ ] M4 `CloudGate` (the judge's yes, a kind worth acting on, exactly one application named in
@@ -748,6 +782,10 @@ does nothing visible (it hands over to the invisible instance). So, around each 
   per role (after S1 and S2).
 - 2026-12-01: a feedback loop teaches the mail pipeline (Like and Dislike, missed mail, incidents),
   with replay before every change, versioned configurations and a Mail lab for manual work
+  (contract 5).
+- 2026-12-04: S7 closed on the user's terms: no email about the user's own applications lost and
+  no wrong cloud pass on fresh labelled mail; outreach the pipeline still forgets is left to the
+  feedback loop. Forgotten mail that names one of the user's applications is set aside instead
   (contract 5).
 - 2026-12-03: a local judge model (Gemma 4 E4B through Ollama) reads the whole of each candidate
   message before the cloud gate; its yes makes mail certain, its no sets kept mail aside instead

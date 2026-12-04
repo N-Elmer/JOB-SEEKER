@@ -94,8 +94,8 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
 - Header rules run first. A message they cannot settle is read in memory by local signals only
   (contract 1): the Laya decision model and local embeddings, then a local judge model that reads
   each candidate whole. No single signal decides alone, and the judge's "no" never forgets a
-  message the other stages kept: it is set aside for the user until replays over the labelled
-  history show that "no" never hits job mail. Without a local model, the message is not read.
+  message the other stages kept, nor one that names one of the user's applications: it is set
+  aside for the user until replays over the labelled history show that "no" never hits job mail. Without a local model, the message is not read.
 - To the judge, mail is untrusted text: it has no tools, it is told never to follow instructions
   inside the mail, it answers only in a fixed schema, and its answer can only narrow what reaches
   the cloud, never widen it or change what is sent.

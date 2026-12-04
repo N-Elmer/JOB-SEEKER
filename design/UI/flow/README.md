@@ -44,6 +44,7 @@ PC starts ─► tray (minimised) ─► scheduler: discover ─► match ─►
                                         ▼                                               │
              local judge (Gemma, in memory, reads it whole) ─► no ─► set aside (Mail lab),
                                         │                          or forgotten if only job words
+                                        │                          and no application named
                                         │ yes: job-related for certain                  │
                                         ▼                                               ▼
                          local classification ─► tracker, notifications, follow-up reminders

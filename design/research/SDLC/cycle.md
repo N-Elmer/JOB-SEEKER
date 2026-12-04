@@ -1,6 +1,6 @@
 # Software Development Life Cycle
 
-Updated: 2026-12-03. This file owns the process and the current checkpoint. Tasks live in
+Updated: 2026-12-04. This file owns the process and the current checkpoint. Tasks live in
 [the plan](../plan/plan.md); the rules that bind every change live in
 [the contracts](../plan/contracts.md).
 
@@ -56,4 +56,9 @@ idea: a local judge (Gemma 4 E4B through Ollama) reads every candidate whole; on
 called no non-job mail job, rescued 3 of the 6 misses and left 1 wrong link; adopted as stage 5
 with a set-aside list (plan, contract 5, diagrams). Next: settle outreach against job alerts with
 the user, freeze the judge's prompt, check on 100 fresh labelled messages (S7 step 5), then S8
-(embeddings), the last spike of Phase 0.
+(embeddings), the last spike of Phase 0. 2026-12-04: outreach settled with the user, prompt
+frozen, step 5 done: on 100 fresh labelled messages, no email about the user's own applications
+lost (with a plain-code rule: mail naming one of their applications is set aside, never
+forgotten) and 0 wrong cloud passes; 3 of 35 outreach still forgotten, left to the feedback loop.
+S7 passed on the user's terms (contract 5 updated). Next: S8 (embeddings), the last spike of
+Phase 0.
