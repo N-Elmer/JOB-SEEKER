@@ -4,7 +4,8 @@ for the user's searches; the app opens each website (robots.txt, its pace) and f
 before the user sees it, drops what it cannot open, and adds only what the user picks. A careers page without marked-up postings goes to the
 discover role with its text and links; the code keeps only postings whose address is one of the
 page's own links, so a page cannot steer the app anywhere (contract 4: read-only, robots.txt, a
-polite pace). Until D4 stores jobs, a check's result is a preview kept in memory."""
+polite pace). Every read's postings go to the job intake (D4); the last read's summary is kept in
+memory."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from src.database.company_repository import CompanyRepository
 from src.database.profile_repository import ProfileRepository
 from src.database.settings_repository import SettingsRepository
 from src.database.source_repository import SourceRepository
+from src.service.intake import JobIntake
 from src.model.company import Company
 from src.model.profile import now
 from src.model.run import Run
@@ -43,12 +45,12 @@ def _web(url) -> str | None:
 class Watchlist:
     def __init__(self, companies: CompanyRepository, finder: CareersFinder, sources: dict[str, JobSource],
                  register: SourceRepository, harness: Harness, profiles: ProfileRepository,
-                 settings: SettingsRepository):
+                 settings: SettingsRepository, intake: JobIntake):
         self.companies, self.finder, self.sources, self.register, self.harness = (
             companies, finder, sources, register, harness)
-        self.profiles, self.settings = profiles, settings
+        self.profiles, self.settings, self.intake = profiles, settings, intake
         self._checking: int | None = None  # the suggest run whose websites are being opened (after the run ends)
-        self.checks: dict[int, dict] = {}  # ponytail: company id: last check, in memory until D4 stores jobs
+        self.checks: dict[int, dict] = {}  # company id: its last read's summary (the jobs are stored)
         self._lock = threading.Lock()
 
     def all(self) -> list[dict]:
@@ -109,11 +111,11 @@ class Watchlist:
             self.checks[c.id] = {"live": True}
         try:
             if feed != "careers":
-                return self._done(c.id, self.sources[feed].fetch(c.ats_board), self.sources[feed].label)
+                return self._done(c, self.sources[feed].fetch(c.ats_board), self.sources[feed].label)
             page = self.sources["careers"]
             markup = page.page(c.careers_url)
             if postings := page.postings(markup, c.careers_url):
-                return self._done(c.id, postings, "the page's job data")
+                return self._done(c, postings, "the page's job data")
             text, links = read_page(markup, c.careers_url)
             if len(text) < MIN_TEXT and len(links) < 5:
                 raise WatchlistError("this page builds its content with scripts, which Job Seeker cannot read yet. "
@@ -131,11 +133,11 @@ class Watchlist:
             self.checks.pop(c.id, None)
             raise
 
-    def _done(self, company_id: int, postings: list[Posting], via: str, **extra) -> dict:
-        self.checks[company_id] = {
-            "live": False, "at": now(), "via": via, "count": len(postings), **extra,
+    def _done(self, c: Company, postings: list[Posting], via: str, **extra) -> dict:
+        self.checks[c.id] = {
+            "live": False, "at": now(), "via": via, "count": len(postings), **extra, "intake": self.intake.ingest(postings, c),
             "postings": [{"title": p.title, "url": _web(p.url), "location": p.location} for p in postings[:100]]}
-        return self.checks[company_id]
+        return self.checks[c.id]
 
     def _discovered(self, c: Company, links: list[tuple[str, str]], run: Run, out) -> None:
         """The discover role's answer: postings and further links only where they are the page's own."""
@@ -148,7 +150,7 @@ class Watchlist:
                             p["title"], c.name, p["location"], None, None, p["description"]) for p in kept]
         more = [u for u in out["more"] if u in known and u != c.careers_url]
         board = self.finder.board_in(more)
-        self._done(c.id, postings, "the discover role", run=run.id, note=out["note"],
+        self._done(c, postings, "the discover role", run=run.id, note=out["note"],
                    dropped=len(out["postings"]) - len(kept),
                    suggest={"ats": board[0], "board": board[1]} if board else {"careers_url": more[0]} if more else None)
 

@@ -55,6 +55,9 @@ CREATE TABLE IF NOT EXISTS job (
     location TEXT, posted_at TEXT, description_text TEXT, snapshot_dir TEXT,
     fingerprint TEXT NOT NULL UNIQUE,
     first_seen TEXT NOT NULL,
+    -- D4 (Database.ADDED adds them to an older database)
+    company TEXT, remote INTEGER, prefilter_score REAL, filter_reason TEXT,
+    duplicate_of INTEGER REFERENCES job(id),
     -- the job's states (stateMachine.puml); the Job class owns the transitions
     state TEXT NOT NULL DEFAULT 'discovered' CHECK (state IN (
         'discovered', 'filtered_out', 'scored', 'archived', 'tailored', 'ready_for_review', 'rejected',

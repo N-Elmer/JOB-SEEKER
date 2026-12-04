@@ -133,6 +133,14 @@ class CompaniesPage {
     return li;
   }
 
+  // what the job intake (D4) did with a read: new jobs, kept ones, and why the others were filtered out
+  static intake(i) {
+    const why = { place: "not in your locations", duplicate: "the same job as one stored", off_topic: "far from your CV and searches" };
+    const filtered = Object.entries(i.filtered).map(([k, n]) => `${n} ${why[k] || k}`).join(", ");
+    return `${i.new} new, ${i.kept} kept for matching${filtered ? `; filtered out: ${filtered}` : ""}.`
+      + (i.similarity ? "" : " Ollama is not running, so only words were compared.");
+  }
+
   pageForm(c) {
     const row = el("div", "", "row"), input = el("input");
     Object.assign(input, { type: "url", placeholder: "https://careers.example.com/jobs", maxLength: 2000 });
@@ -153,6 +161,7 @@ class CompaniesPage {
     const p = el("p", `${k.count} jobs on ${k.at}, from ${k.via}.${k.note ? " " + k.note : ""}`, "feed");
     if (k.dropped) p.append(` ${k.dropped} left out: their links were not on the page.`);
     out.push(p);
+    if (k.intake) out.push(el("p", CompaniesPage.intake(k.intake), "feed"));
     if (k.suggest) {
       const s = k.suggest, label = s.ats ? `${ATS[s.ats]} "${s.board}"` : s.careers_url;
       const row = el("div", "", "row");

@@ -93,4 +93,8 @@ only). 69 tests (10 live). D3 done: the suggest role (searches and summary in th
 tools) and suggestions checked by opening each website before the user sees them, added or turned
 down on the Companies page; the role checked live on both CLIs, the whole path live with Claude.
 JobTech added as a job board (CC0, no key); The Muse left out (its terms forbid bots). 72 tests
-(11 live). Next: D4 (normalise, deduplicate, prefilter).
+(11 live). D4 done: the job intake (normalised and fingerprinted jobs, stored once; place,
+near-duplicates and relevance in plain code with the local embeddings; filtered jobs kept with
+their reason), measured on S8's invented set and live on six job boards, where the first
+near-duplicate rule proved too loose and was tightened. 79 tests (11 live). Next: D5 (match
+role).

@@ -14,6 +14,7 @@ from werkzeug.exceptions import HTTPException
 
 from src.agent.harness.harness import Harness
 from src.agent.LLM.ollama_client import OllamaClient
+from src.database.job_repository import JobRepository
 from src.database.source_repository import SourceRepository
 from src.agent.LLM.engine_catalog import KEY as ENGINES_KEY, NoEngine
 from src.model.preferences import PREFERENCES, SCHEMA
@@ -54,11 +55,11 @@ PROFILE = _obj({
 
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
-                 ollama: OllamaClient, sources: SourceRepository, watchlist: Watchlist,
+                 ollama: OllamaClient, sources: SourceRepository, watchlist: Watchlist, jobs: JobRepository,
                  on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
-        self.onboarding, self.ollama, self.sources, self.watchlist = onboarding, ollama, sources, watchlist
+        self.onboarding, self.ollama, self.sources, self.watchlist, self.jobs = onboarding, ollama, sources, watchlist, jobs
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -81,6 +82,7 @@ class ApiBlueprint:
         bp.post("/companies/<int:company_id>/check")(self.check_company)
         bp.delete("/companies/<int:company_id>")(self.remove_company)
         bp.get("/companies/suggestions")(self.suggestions)
+        bp.get("/jobs")(self.job_list)
         bp.post("/companies/suggest")(self.suggest)
         bp.post("/companies/suggestions/add")(self.add_suggestion)
         bp.post("/companies/suggestions/dismiss")(self.dismiss_suggestion)
@@ -240,6 +242,12 @@ class ApiBlueprint:
         if not self.watchlist.remove(company_id):
             abort(404)
         return jsonify(removed=True)
+
+    def job_list(self):
+        """Stored jobs, newest first (?state=discovered|filtered_out|..., ?limit=n up to 1000), and the
+        count in each state. The Inbox (D6) reads these."""
+        limit = min(max(request.args.get("limit", 200, type=int), 1), 1000)
+        return jsonify(counts=self.jobs.counts(), jobs=[asdict(j) for j in self.jobs.recent(request.args.get("state"), limit)])
 
     def suggestions(self):
         return jsonify(self.watchlist.suggestions())

@@ -36,7 +36,9 @@ from src.controller.companies_controller import CompaniesController
 from src.controller.console_controller import ConsoleController
 from src.controller.profile_controller import ProfileController
 from src.controller.settings_controller import SettingsController
+from src.agent.tools.vector_store import VectorStore
 from src.database.company_repository import CompanyRepository
+from src.database.job_repository import JobRepository
 from src.database.profile_repository import ProfileRepository
 from src.database.source_repository import SourceRepository
 from src.database.settings_repository import SettingsRepository
@@ -44,6 +46,7 @@ from src.service.autostart import ICON, Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import MAX_CV_BYTES, Onboarding
 from src.service.tray import Tray, claim_name, session_bus
+from src.service.intake import JobIntake
 from src.service.watchlist import Watchlist
 
 HOST = "127.0.0.1"
@@ -68,15 +71,17 @@ class JobSeeker:
                                listener=self.hub.publish)
         self.profiles = ProfileRepository(self.db)
         self.onboarding = Onboarding(self.harness, self.profiles, self.settings, self.paths, LibreOffice())
-        # ponytail: the VectorStore joins here with its first user (the answer shortlist, A; mail, M2)
         self.ollama = OllamaClient(device=lambda: self.settings.preference("local_ai_device"))
+        self.vectors = VectorStore(self.db, self.ollama, lambda: self.settings.preference("embedding_model"))
+        self.jobs = JobRepository(self.db)
         # contract 4: every source in the register with its terms; discovery (D4, D6) reads them
         self.fetcher = Fetcher()
         self.sources = {s.name: s(self.fetcher) for s in (*ATS, *BOARDS, CareersPageSource)}
         self.source_register = SourceRepository(self.db)
         self.source_register.sync(self.sources.values())
         self.watchlist = Watchlist(CompanyRepository(self.db), CareersFinder(self.fetcher, self.sources), self.sources,
-                                   self.source_register, self.harness, self.profiles, self.settings)
+                                   self.source_register, self.harness, self.profiles, self.settings,
+                                   JobIntake(self.jobs, self.vectors, self.profiles, self.source_register))
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
@@ -87,7 +92,7 @@ class JobSeeker:
         app.config["MAX_CONTENT_LENGTH"] = MAX_CV_BYTES + 1024 * 1024  # the largest request: a CV upload
         app.before_request(self._guard)
         app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding, self.ollama,
-                                            self.source_register, self.watchlist, self._settings_changed).blueprint)
+                                            self.source_register, self.watchlist, self.jobs, self._settings_changed).blueprint)
         app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(CompaniesController(self.token).blueprint)

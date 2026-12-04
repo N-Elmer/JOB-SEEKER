@@ -64,7 +64,9 @@ complete. Phase 2, finding jobs: the job sources are in, each with its terms on 
 switch in Settings (D1), and your company watchlist: add a company by its name, website or
 careers page, and Job Seeker finds its job board or reads its careers page with the discover agent
 (D2), and suggests employers for your job searches, checking each website before you see it
-(D3). Next: cleaning up and filtering what it finds (D4).
+(D3). What it finds is stored once, with repeats and the same job from two places found, and
+filtered by your locations, your words and closeness to your CV, every filtered job kept with
+its reason (D4). Next: scoring each job against your profile (D5).
 
 ## Requirements
 

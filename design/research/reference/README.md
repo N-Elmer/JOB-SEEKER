@@ -60,6 +60,23 @@ sit on the company's own system. The discover role read two of those through the
 postings, every one with an address from the page, none dropped. The discover role on both CLIs
 with an invented page returned its three openings and ignored an address written into the page.
 
+## Job intake (D4)
+
+Bars for `embeddinggemma`, measured on S8's invented CV, two searches and 30 graded postings: the
+best similarity of a posting to the CV or a search is 0.50 to 0.65 for good postings, 0.38 to 0.55
+for partial ones and 0.16 to 0.47 for poor ones, so a floor of 0.35 drops most poor postings and no
+good or partial one (and the floor only applies when none of the user's words is in the job).
+Document to document, one posting against its own copy cut in half, shortened as a job board
+would, or in capitals: 0.87 to 0.97; two different invented postings: up to 0.905. So an embedding
+cannot tell a copy from a neighbour alone: a near-duplicate also needs the same company, the same
+place and a title at least 0.9 alike (`difflib`; "Senior Front End Engineer" against "Senior Back
+End Engineer" is 0.82, "Java Back End Developer" against "Java-Backend Developer" 0.98).
+
+Live on 2026-12-05 (counts only), six job boards read once with S8's invented CV and one invented
+search (backend developer, Python, a German city, remote): 1,256 postings, 1,164 new (the rest
+repeats inside the feeds), 218 kept (scores 0.27 to 0.63, median 0.38), 697 off by place, 312 off
+topic, 3 near-duplicates; reading and filtering about 3 s per board on the GPU.
+
 ## Sender register candidates (M2)
 
 Recruiting systems (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday, iCIMS, SAP

@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 # contract 3: these come only from the vault, never from a CV or a guess
 SENSITIVE = ("work_authorisation", "visa_sponsorship", "salary_expectation", "notice_period", "relocation",
              "criminal_record", "disability", "gender", "ethnicity", "veteran_status")
+
+
+# job title words too common to say what a job is about
+COMMON = {"senior", "junior", "lead", "head", "principal", "staff", "intern", "the", "and", "for", "with", "remote"}
 
 
 def now() -> str:
@@ -33,6 +38,25 @@ class Search:
     min_score: int | None = None
     active: bool = True
     id: int | None = None
+
+    def fits_place(self, location: str | None, remote: bool | None) -> bool:
+        """The job is where this search looks: no location given, a part of one of its locations in
+        the job's (a city or a country), or remote when the search takes remote work. ponytail:
+        names as written, so "München" misses "Munich"; add aliases if good jobs are filtered."""
+        place = (location or "").casefold()
+        if not place.strip() or not self.locations:
+            return True
+        if self.remote and (remote or any(w in place for w in ("remote", "anywhere", "worldwide"))):
+            return True
+        parts = {p.strip().casefold() for loc in self.locations for p in loc.split(",") if p.strip()}
+        return any(re.search(rf"\b{re.escape(p)}\b", place) for p in parts)
+
+    def fits_words(self, title: str, text: str) -> bool:
+        """A word of its job titles in the job's title, or one of its keywords anywhere in the job."""
+        words = {w for t in self.titles for w in re.findall(r"\w{3,}", t.casefold())} - COMMON
+        have = set(re.findall(r"\w{3,}", title.casefold()))
+        body = f"{title}\n{text}".casefold()
+        return bool(words & have) or any(re.search(rf"\b{re.escape(k.casefold())}\b", body) for k in self.keywords if k.strip())
 
 
 @dataclass

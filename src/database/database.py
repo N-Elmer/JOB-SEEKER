@@ -7,6 +7,10 @@ import sqlite3
 from pathlib import Path
 
 SCHEMA = Path(__file__).with_name("schema.sql")
+# columns added to a table after it was first made: (table, column, declaration). CREATE TABLE IF NOT
+# EXISTS leaves an older table as it was, so these are added to it at start.
+ADDED = (("job", "company", "TEXT"), ("job", "remote", "INTEGER"), ("job", "prefilter_score", "REAL"),
+         ("job", "filter_reason", "TEXT"), ("job", "duplicate_of", "INTEGER REFERENCES job(id)"))
 
 
 class Database:
@@ -30,6 +34,9 @@ class Database:
         with self.connect() as con:
             con.execute("PRAGMA journal_mode = WAL")  # readers do not block the writer
             con.executescript(SCHEMA.read_text())
+            for table, column, declaration in ADDED:
+                if column not in {r[1] for r in con.execute(f"PRAGMA table_info({table})")}:
+                    con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
         Path(self.path).chmod(0o600)
         return self
 

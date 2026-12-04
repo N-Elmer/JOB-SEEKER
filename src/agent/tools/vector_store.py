@@ -78,6 +78,31 @@ class VectorStore:
             scored.append((ref, sum(a * b for a, b in zip(q, v))))
         return sorted(scored, key=lambda s: -s[1])[:k]
 
+    def _vectors(self, kind: str) -> dict[str, array]:
+        with self.db.connect() as con:
+            rows = con.execute("SELECT ref_id, vector FROM embedding WHERE kind = ? AND model = ?", (kind, self.model()))
+            out = {}
+            for ref, blob in rows:
+                out[ref] = array("f")
+                out[ref].frombytes(blob)
+        return out
+
+    def similar(self, kind: str, ref_id: str, k: int = 5) -> list[tuple[str, float]]:
+        """The k stored texts closest to a stored one (document to document), best first; [] when it
+        has no vector of the current model."""
+        vectors = self._vectors(kind)
+        me = vectors.pop(ref_id, None)
+        if me is None:
+            return []
+        return sorted(((ref, sum(a * b for a, b in zip(me, v))) for ref, v in vectors.items()), key=lambda s: -s[1])[:k]
+
+    def score(self, kind: str, refs: list[str], queries: list[str]) -> dict[str, float]:
+        """Each stored text's best similarity to any of the queries (S8: the CV and each search).
+        Raises OllamaError while Ollama is not running; texts without a vector are left out."""
+        qs = [_unit(v) for v in self.ollama.embed(self.model(), queries, as_query=True)]
+        vectors = self._vectors(kind)
+        return {r: max(sum(a * b for a, b in zip(q, vectors[r])) for q in qs) for r in refs if r in vectors}
+
     def words(self, kind: str, text: str, k: int = 5) -> list[tuple[str, float]]:
         """The fallback: texts sharing words with `text`, best first."""
         words = re.findall(r"\w+", text.lower())

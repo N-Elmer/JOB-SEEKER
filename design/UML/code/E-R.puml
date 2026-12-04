@@ -76,6 +76,11 @@ entity job {
   fingerprint
   first_seen
   state
+  company
+  remote
+  prefilter_score
+  filter_reason
+  duplicate_of
 }
 entity match {
   *job_id

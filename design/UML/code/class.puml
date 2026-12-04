@@ -30,6 +30,9 @@ package "src/model" {
   enum JobState
   class Job {
     +state: JobState
+    +fingerprint: company, title, place
+    +from_posting(posting, source, company)
+    +filter_out(reason, duplicate_of)
     +score(match)
     +approve(approval)
     +reject(reason)
@@ -90,7 +93,11 @@ package "src/database" {
     +searches() / replace_searches()
     +answers() / replace_answers()
   }
-  class JobRepository
+  class JobRepository {
+    +known(job, own_url) / add(job)
+    +save(jobs) / get(ids)
+    +recent(state, limit) / counts()
+  }
   class ApplicationRepository
   class MailRepository
   class RunRepository
@@ -187,6 +194,8 @@ package "src/agent/tools" {
     +remove(kind, ref)
     +nearest(kind, text, k)
     +words(kind, text, k): FTS5 fallback
+    +similar(kind, ref, k): document to document
+    +score(kind, refs, queries): best match
   }
   abstract class JobSource {
     +terms_url, terms_checked_on, attribution
@@ -266,6 +275,9 @@ package "src/service" {
   class MailWatcher {
     +check()
   }
+  class JobIntake {
+    +ingest(postings, company): summary
+  }
   class Watchlist {
     +add(name, url)
     +use(id, ats, board, careers_url)
@@ -342,6 +354,13 @@ JobSeeker *-- SourceRepository
 JobSeeker *-- Watchlist
 JobSeeker *-- CompaniesController
 Watchlist --> CompanyRepository
+Watchlist --> JobIntake : every read
+JobIntake --> JobRepository
+JobIntake --> VectorStore : near-duplicates, relevance
+JobIntake --> ProfileRepository : searches, CV
+JobIntake ..> Search : fits_place, fits_words
+JobRepository ..> Job
+JobSeeker *-- VectorStore
 Watchlist --> CareersFinder
 Watchlist --> JobSource : reads a board or page
 Watchlist --> Harness : discover and suggest roles

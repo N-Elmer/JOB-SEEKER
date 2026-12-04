@@ -851,8 +851,29 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       With it, the source check the user asked for: JobTech (Arbetsförmedlingen's open ads, CC0,
       no key, no robots.txt) added as a job board searched by job title; The Muse left out (its
       terms forbid bots and scrapers, and its public API is gone).
-- [ ] D4 Normalise, fingerprint, deduplicate (URL, company + title + location, then
+- [x] D4 Normalise, fingerprint, deduplicate (URL, company + title + location, then
       near-duplicates by embedding), prefilter (location, keywords, similarity to the CV).
+      Done 2026-12-05. Built: `Job` (normalised company without legal forms, title without gender
+      markers such as "(m/w/d)", the address without tracking parameters; the fingerprint is
+      company, title and first part of the place), `JobRepository`, the five new `job` columns
+      (company, remote, prefilter score, filter reason, duplicate of; `Database.ADDED` adds them to
+      an older database), `VectorStore.similar` and `.score`, `Search.fits_place` and
+      `.fits_words`, and `JobIntake`: a job already stored (fingerprint, or its own address) is
+      skipped; then place (a hard rule), near-duplicates (the same company and place, a title at
+      least 0.9 alike and an embedding at least 0.88 close to an earlier job), and relevance: a
+      job is filtered out only when none of the user's title words or keywords is in it and its
+      best similarity to the CV or a search is under 0.35 (words alone never drop a job in another
+      language). Filtered jobs are kept with their reason. Without Ollama: no near-duplicates,
+      words only. Every watchlist read goes through it, and the Companies page shows what it did;
+      `GET /api/jobs` lists the jobs for the Inbox (D6).
+      Bars measured on S8's invented postings with `embeddinggemma`: good 0.50 and up, partial
+      0.38 to 0.55, poor 0.16 to 0.47; a job against its own shortened copy 0.87 to 0.97, two
+      different jobs up to 0.905. Live, six job boards with S8's invented CV and one invented
+      search (1,256 postings): 1,164 new, 218 kept, 697 off by place, 246 off topic (the best of
+      them at 0.35, all off topic), 3 near-duplicates; about 3 s per board. Changed on the way: the
+      first rule (company, a title 0.8 alike, no place) made 49 near-duplicates, most of them wrong
+      (one job per country taken for one job, "Front End" for "Back End"). Left to the match role
+      (D5): remote jobs limited to a country ("US Only") pass a remote search.
 - [ ] D5 Match role: score, reasons, gaps, ghost and scam flags.
 - [ ] D6 Scheduler with catch-up; Inbox page; desktop notifications. The tray's "Search now".
 

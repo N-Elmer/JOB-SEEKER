@@ -118,7 +118,8 @@ class WatchlistApi(FakeServer):
         (d / "claude").chmod(0o755)
         self.events, self.argv = d / "events.jsonl", d / "argv.json"
         self.env = dict(JOBSEEKER_CLAUDE=str(d / "claude"), JOBSEEKER_CODEX=str(d / "no-codex"),
-                        FAKE_EVENTS=str(self.events), FAKE_ARGV=str(self.argv))
+                        FAKE_EVENTS=str(self.events), FAKE_ARGV=str(self.argv),
+                        JOBSEEKER_OLLAMA="http://127.0.0.1:9")  # no Ollama: the intake compares words only
         os.environ.update(self.env)
         self.seeker = JobSeeker(Paths(d / "data"), port=8765, autostart=Autostart(d / "autostart"))
         self.seeker.fetcher.interval = 0
@@ -148,6 +149,11 @@ class WatchlistApi(FakeServer):
         res = self.post(f"/api/companies/{c['id']}/check")
         self.assertEqual((res.status_code, res.json["count"], res.json["via"]), (200, 1, "Greenhouse"))
         self.assertEqual(res.json["postings"][0]["url"], "https://careers.example.com/11")
+        self.assertEqual((res.json["intake"]["new"], res.json["intake"]["similarity"]), (1, False))  # D4: stored
+        self.assertEqual(self.post(f"/api/companies/{c['id']}/check").json["intake"]["new"], 0)  # read again
+        jobs = self.client.get("/api/jobs?state=discovered", base_url=URL).json
+        self.assertEqual((jobs["counts"], jobs["jobs"][0]["company"], jobs["jobs"][0]["company_id"]),
+                         ({"discovered": 1}, "Example Corp", c["id"]))
         self.assertEqual(self.add("Example Data", self.base + "/ld")["company"]["feed"], "careers")
         check = self.post(f"/api/companies/{self.companies()['Example Data']['id']}/check").json
         self.assertEqual((check["count"], check["via"]), (1, "the page's job data"))
