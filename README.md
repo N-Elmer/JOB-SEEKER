@@ -26,7 +26,7 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
 
 - **Searches by itself, on a schedule,** in the job boards of companies you choose (Greenhouse,
   Lever, Ashby, Workable, or their own career sites) and in public job boards with open feeds
-  (Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy). Only sources whose terms and robots.txt do
+  (Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, JobTech). Only sources whose terms and robots.txt do
   not forbid automated access and that need no account or key: no LinkedIn, Indeed or Glassdoor.
 - **Scores each match** with its reasons and your gaps, and flags ghost and scam postings.
 - **Tailors your CV honestly.** It reorders, rephrases and emphasises your own experience, never
@@ -63,7 +63,8 @@ the local models, shown with their status in Settings (F7). Phase 1, the foundat
 complete. Phase 2, finding jobs: the job sources are in, each with its terms on record and a
 switch in Settings (D1), and your company watchlist: add a company by its name, website or
 careers page, and Job Seeker finds its job board or reads its careers page with the discover agent
-(D2). Next: company suggestions (D3).
+(D2), and suggests employers for your job searches, checking each website before you see it
+(D3). Next: cleaning up and filtering what it finds (D4).
 
 ## Requirements
 

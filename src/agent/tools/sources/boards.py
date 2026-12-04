@@ -1,8 +1,8 @@
 """Public job boards with a keyless feed whose terms allow this use: a personal assistant that reads
 the feed a few times a day and shows the jobs to its one user, with the credit and link each board
 asks for (terms checked 2026-12-05; their notices are quoted in the attribution). A board is read as
-its recent feed, filtered by the app (D4); Himalayas, too large to read whole, is searched with the
-user's job titles (`query`)."""
+its recent feed, filtered by the app (D4); Himalayas and JobTech, too large to read whole, are
+searched with the user's job titles (`query`)."""
 
 from __future__ import annotations
 
@@ -101,4 +101,28 @@ class JobicySource(JobSource):
                 for j in data.get("jobs", [])]
 
 
-BOARDS = (RemotiveSource, ArbeitnowSource, RemoteOkSource, HimalayasSource, JobicySource)
+class JobTechSource(JobSource):
+    """Sweden's public employment service's open ads (Platsbanken), mostly in Swedish, for jobs in Sweden."""
+    name, label, kind = "jobtech", "JobTech (Arbetsförmedlingen)", "api"
+    terms_url, terms_checked_on = "https://data.arbetsformedlingen.se/dataset/job-ads/", CHECKED
+    attribution = "Open data from Arbetsförmedlingen (CC0); link to the ad on Platsbanken"
+    takes_query = True
+    api = "https://jobsearch.api.jobtechdev.se/search?"
+    # its workplace model, in Swedish: remote, on site, hybrid
+    remote = {"Distansarbete": True, "Arbete på plats": False, "Hybridarbete": False}
+
+    def fetch(self, query: str = "") -> list[Posting]:
+        if not query:
+            return []  # 42,000 ads: a search needs a job title
+        data = self.fetcher.json(self.api + urlencode({"q": query, "limit": 100, "sort": "pubdate-desc"}), self.robots)
+        out = []
+        for j in data.get("hits", []):
+            a = j.get("workplace_address") or {}
+            place = ", ".join(dict.fromkeys(x for x in (a.get("city") or a.get("municipality"), a.get("region"), a.get("country")) if x))
+            out.append(Posting(self.name, "", str(j["id"]), j["webpage_url"], j["headline"], (j.get("employer") or {}).get("name"),
+                               place or None, self.remote.get((j.get("workplace_model") or {}).get("label")),
+                               j.get("publication_date"), (j.get("description") or {}).get("text") or ""))
+        return out
+
+
+BOARDS = (RemotiveSource, ArbeitnowSource, RemoteOkSource, HimalayasSource, JobicySource, JobTechSource)

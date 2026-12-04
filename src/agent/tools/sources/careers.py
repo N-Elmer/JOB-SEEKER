@@ -125,6 +125,7 @@ class Finding:
     board: str | None = None
     candidates: list[dict] = field(default_factory=list)  # boards guessed from the name: the user confirms one
     note: str = ""
+    readable: bool = True  # False: the page given could not be read (gone, refused, or robots.txt says no)
 
 
 class CareersFinder:
@@ -149,7 +150,7 @@ class CareersFinder:
         try:
             markup = self.fetcher.get(url).decode("utf-8", "replace")
         except FetchError as e:
-            return Finding(url, note=f"Could not read the page: {e}")
+            return Finding(url, note=f"Could not read the page: {e}", readable=False)
         here = urlparse(url)
         # homepage -> its careers page -> that page's list of openings, scanning each for a board
         steps = ([] if CAREERS.search(here.netloc + here.path) else [CAREERS]) + [OPENINGS]

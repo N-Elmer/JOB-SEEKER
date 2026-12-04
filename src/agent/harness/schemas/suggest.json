@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "properties": {
+    "companies": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "name",
+          "website",
+          "why"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 300
+    }
+  },
+  "required": [
+    "companies",
+    "note"
+  ],
+  "additionalProperties": false
+}

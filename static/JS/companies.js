@@ -1,4 +1,5 @@
-// The Companies page: add a company, pick its board when the name alone was given, read its jobs.
+// The Companies page: add a company, pick its board when the name alone was given, read its jobs;
+// the agent's suggestions to add or turn down.
 import { ApiClient, el } from "./common.js";
 
 const ATS = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workable: "Workable" };
@@ -21,11 +22,17 @@ class CompaniesPage {
     this.api = api;
     this.companies = [];
     this.form = document.getElementById("add");
+    this.suggested = null;
     this.form.addEventListener("submit", (e) => this.add(e));
-    // a discover run's end: its postings are kept before the end is announced
+    document.getElementById("suggest-button").addEventListener("click", () => {
+      this.note("Asking the agent…");
+      this.call(() => this.api.post("/api/companies/suggest"), "The agent is making suggestions.");
+    });
+    // a run's end: its result is kept before the end is announced
     new EventSource("/api/runs/stream").onmessage = (msg) => {
       const item = JSON.parse(msg.data);
-      if (item.kind === "end" && this.companies.some((c) => c.check && c.check.run === item.run)) this.load();
+      if (item.kind === "end" && (this.companies.some((c) => c.check && c.check.run === item.run)
+                                  || (this.suggested && this.suggested.run === item.run))) this.load();
     };
   }
 
@@ -48,7 +55,8 @@ class CompaniesPage {
 
   async load() {
     try {
-      this.companies = await this.api.get("/api/companies");
+      [this.companies, this.suggested] = await Promise.all([this.api.get("/api/companies"),
+                                                            this.api.get("/api/companies/suggestions")]);
     } catch (err) {
       return this.note(`Could not load the companies: ${err.message}`);
     }
@@ -56,6 +64,28 @@ class CompaniesPage {
     const list = document.getElementById("list");
     list.replaceChildren(...this.companies.map((c) => this.row(c)));
     if (!this.companies.length) list.append(el("li", "No companies yet. Add one above.", "hint"));
+    this.showSuggestions(this.suggested);
+  }
+
+  showSuggestions(s) {
+    const state = document.getElementById("suggest-state");
+    document.getElementById("suggest-button").disabled = s.live;
+    state.replaceChildren();
+    if (s.live) state.append("The agent is thinking, then Job Seeker opens each website… ",
+                             link("watch in the Console", `/console?run=${s.run}`));
+    else if (s.error) state.append(el("span", `The last try failed: ${s.error}`, "bad"));
+    else if (s.run) state.append(`${s.note}${s.dropped ? ` ${s.dropped} left out (already listed, or the website did not open).` : ""}`);
+    document.getElementById("suggestions").replaceChildren(...s.items.map((i) => {
+      const li = el("li"), head = el("div", "", "row"), name = el("h3");
+      name.append(link(i.name, i.website));
+      const feed = i.ats ? `has a ${ATS[i.ats] || i.ats} board "${i.board}"` : i.careers_url ? `careers page ${i.careers_url}` : "no careers page found";
+      head.append(name,
+                  button("Add", () => this.call(() => this.api.post("/api/companies/suggestions/add", { name: i.name }), `${i.name} added.`)),
+                  button("Not for me", () => this.call(() => this.api.post("/api/companies/suggestions/dismiss", { name: i.name }),
+                                                       `${i.name} will not be suggested again.`)));
+      li.append(head, el("p", i.why), el("p", feed, "feed"));
+      return li;
+    }));
   }
 
   async add(event) {

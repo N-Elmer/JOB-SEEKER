@@ -89,4 +89,8 @@ no. D2 done: the company watchlist (the finder: a board link, the careers page, 
 openings, or boards probed by name for the user to pick; a careers page's JSON-LD; the discover
 role with no tools, kept to the page's own links) and the Companies page; the discover role
 checked live on both CLIs with an invented page, and the whole path on real companies (counts
-only). 69 tests (10 live). Next: D3 (company suggestions).
+only). 69 tests (10 live). D3 done: the suggest role (searches and summary in the prompt, no
+tools) and suggestions checked by opening each website before the user sees them, added or turned
+down on the Companies page; the role checked live on both CLIs, the whole path live with Claude.
+JobTech added as a job board (CC0, no key); The Muse left out (its terms forbid bots). 72 tests
+(11 live). Next: D4 (normalise, deduplicate, prefilter).

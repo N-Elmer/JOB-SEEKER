@@ -140,7 +140,8 @@ The class diagram is [class.puml](../../UML/code/class.puml). The rules:
 | Role | Runs when | Tools (MCP) | Output |
 |---|---|---|---|
 | **profile** | onboarding, profile edits | none (CV paragraphs and the user's replies in the prompt) | questions for the user, and a draft profile, target searches and answers to approve |
-| **discover** | schedule, for career pages with no known ATS | browser read-only (navigate, read, extract), save postings | postings (title, location, URL, description) |
+| **discover** | schedule, for career pages with no known ATS | none for now (the page's text and links in the prompt, read by the app; D2); browser read-only with A1 | postings (title, location, URL, description), links to more openings |
+| **suggest** | the user asks for company suggestions | none (searches, summary and companies to leave out in the prompt) | employers with their homepage and why they fit; the app opens each website before showing it |
 | **match** | after each discovery batch, for jobs the embedding prefilter ranks high enough | none (input in prompt) | score 0 to 100, reasons, gaps, ghost/scam flags |
 | **tailor** | match above the user's threshold | none (CV paragraphs + job in prompt) | CV edits by paragraph id with reasons, cover letter |
 | **fill** | the user clicks Fill, with a valid approval | browser fill/select/upload/guarded click, find approved answer (by meaning), ask the user | filled form handed over; questions it could not answer |
@@ -836,8 +837,20 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       smuggled into the page ignored); four real companies from their homepages: one board found
       two pages in, three listing pages read by the discover role (41 and 7 postings, every
       address from the page, none dropped).
-- [ ] D3 Company suggestions: the agent proposes employers in the user's target area and field;
+- [x] D3 Company suggestions: the agent proposes employers in the user's target area and field;
       the user adds the ones they want.
+      Done 2026-12-05. Built: the suggest role with no tools (the user's active searches, the
+      profile's summary and the companies to leave out in the prompt; no name or contact details);
+      the app opens every proposed website (a public host name only, robots.txt, its pace, five
+      sites at a time) and finds its board or careers page before the user sees it, and drops the
+      ones it cannot open; the user adds a suggestion (watched, marked as suggested) or turns it
+      down (never proposed again). Suggestions are kept in settings until added or turned down.
+      Live: the role on both CLIs with an invented search (12 employers each, valid homepages);
+      the whole path with Claude: 12 proposed, 7 kept (1 with a known board, 6 with a careers
+      page), 5 left out because their website did not open to the app.
+      With it, the source check the user asked for: JobTech (Arbetsförmedlingen's open ads, CC0,
+      no key, no robots.txt) added as a job board searched by job title; The Muse left out (its
+      terms forbid bots and scrapers, and its public API is gone).
 - [ ] D4 Normalise, fingerprint, deduplicate (URL, company + title + location, then
       near-duplicates by embedding), prefilter (location, keywords, similarity to the CV).
 - [ ] D5 Match role: score, reasons, gaps, ghost and scam flags.
@@ -926,6 +939,8 @@ does nothing visible (it hands over to the invisible instance). So, around each 
   Remote OK, Himalayas and Jobicy. Adzuna and other keyed platforms come later.
 - 2026-12-05: a source is used unless its terms or robots.txt explicitly say no (contract 4);
   silence in the terms is not a no. Greenhouse, Ashby and Workable stay on for that reason.
+- 2026-12-05: under that rule, JobTech joins (CC0 open data); The Muse stays out (its terms say no
+  to bots and scrapers).
 - 2026-11-30: mail is settled by header rules, then local signals through Ollama for everything
   the rules cannot settle; the cloud AI sees a job-related message only by the user's setting
   (contract 5). Ollama is optional; without it, header rules only.

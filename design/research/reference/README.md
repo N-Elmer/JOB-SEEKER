@@ -19,17 +19,19 @@ Terms read 2026-12-05; every source in use needs no key or account (decided with
 | Remote OK | job board | `https://remoteok.com/api` (item 0 is its legal notice) | the notice: link back (followed) and name Remote OK | robots.txt `use=reference` |
 | Himalayas | job board | `https://himalayas.app/jobs/api/search?q=&page=` (20 a page; 120,000 jobs in all) | [docs](https://himalayas.app/docs/remote-jobs-api): keyless with a shared allowance; not to other job sites | credit with a link; apply through its link |
 | Jobicy | job board | `https://jobicy.com/api/jobs?count=100` | [feed terms](https://jobicy.com/jobs-rss-feed): store, cache, process; AI analysis allowed | credit with a link; at most hourly |
+| JobTech | job board (Sweden) | `https://jobsearch.api.jobtechdev.se/search?q=&limit=100&sort=pubdate-desc` (42,500 ads; searched by job title) | [open data](https://data.arbetsformedlingen.se/dataset/job-ads/): "Ads are licensed under CC0", public, no key; bulk copies through its Stream API, not search | no robots.txt (404); 429 when too fast, no number given; ads mostly in Swedish; `employer` may hold a contact's email and phone, not kept |
 
 Left out: SmartRecruiters (its API host's robots.txt allows only one named crawler); We Work
-Remotely (its API terms appear to forbid storing), The Muse and JobTech (terms pages could not be
-read; under the rule decided on 2026-12-05, a source is used unless its terms or robots.txt say no,
-so these two can be checked again); Adzuna (key; later); LinkedIn, Indeed and Glassdoor (excluded
+Remotely (its API terms appear to forbid storing); The Muse (its [terms](https://www.themuse.com/user/terms):
+users may not "Run any bots, spiders, scrapers, web crawlers, indexing agents, or other software to
+aggregate or browse our Services"; its public API answers 404 since); Adzuna (key; later); LinkedIn, Indeed and Glassdoor (excluded
 by contract 4). Company career sites without an ATS: the "careers" source and the discover role
 (D2), with robots.txt per site and a polite rate.
 
 Live on 2026-12-05 (counts only): Lever's demo board 10 postings, Ashby's own 72, a Greenhouse
 board 190, Workable's own 1, Arbeitnow 900 (3 pages), Remote OK 100, Himalayas 40 for one job title,
-Jobicy 100; nearly all with a description.
+Jobicy 100; nearly all with a description. JobTech, added the same day: 100 for one job title, all
+with a description.
 
 ## Company careers pages (D2)
 

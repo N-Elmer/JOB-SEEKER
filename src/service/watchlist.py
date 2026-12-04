@@ -1,5 +1,7 @@
 """The company watchlist (D2): the user adds a company, the app finds its feed (an ATS board, or its
-own careers page) and reads it on request. A careers page without marked-up postings goes to the
+own careers page) and reads it on request. Suggestions (D3): the suggest role proposes employers
+for the user's searches; the app opens each website (robots.txt, its pace) and finds its feed
+before the user sees it, drops what it cannot open, and adds only what the user picks. A careers page without marked-up postings goes to the
 discover role with its text and links; the code keeps only postings whose address is one of the
 page's own links, so a page cannot steer the app anywhere (contract 4: read-only, robots.txt, a
 polite pace). Until D4 stores jobs, a check's result is a preview kept in memory."""
@@ -8,6 +10,7 @@ from __future__ import annotations
 
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 
 from src.agent.harness.harness import Harness
@@ -15,6 +18,8 @@ from src.agent.tools.sources.careers import MAX_LINKS, MAX_TEXT, CareersFinder, 
 from src.agent.tools.sources.fetcher import FetchError
 from src.agent.tools.sources.job_source import JobSource, Posting
 from src.database.company_repository import CompanyRepository
+from src.database.profile_repository import ProfileRepository
+from src.database.settings_repository import SettingsRepository
 from src.database.source_repository import SourceRepository
 from src.model.company import Company
 from src.model.profile import now
@@ -22,6 +27,9 @@ from src.model.run import Run
 
 BOARD = re.compile(r"^[\w.:-]{1,100}$")
 MIN_TEXT = 200  # ponytail: less text than this and the page is built by scripts; tune on real pages
+SUGGESTIONS = "suggestions"  # settings: {"run", "error", "note", "items", "dropped", "dismissed"}
+# a public name only: no address or local name the model could point the app at
+WEBSITE = re.compile(r"^https?://(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$", re.I)
 
 
 class WatchlistError(ValueError):
@@ -34,9 +42,12 @@ def _web(url) -> str | None:
 
 class Watchlist:
     def __init__(self, companies: CompanyRepository, finder: CareersFinder, sources: dict[str, JobSource],
-                 register: SourceRepository, harness: Harness):
+                 register: SourceRepository, harness: Harness, profiles: ProfileRepository,
+                 settings: SettingsRepository):
         self.companies, self.finder, self.sources, self.register, self.harness = (
             companies, finder, sources, register, harness)
+        self.profiles, self.settings = profiles, settings
+        self._checking: int | None = None  # the suggest run whose websites are being opened (after the run ends)
         self.checks: dict[int, dict] = {}  # ponytail: company id: last check, in memory until D4 stores jobs
         self._lock = threading.Lock()
 
@@ -140,3 +151,87 @@ class Watchlist:
         self._done(c.id, postings, "the discover role", run=run.id, note=out["note"],
                    dropped=len(out["postings"]) - len(kept),
                    suggest={"ats": board[0], "board": board[1]} if board else {"careers_url": more[0]} if more else None)
+
+    # D3: suggestions
+
+    def suggestions(self) -> dict:
+        s = self.settings.get(SUGGESTIONS) or {"run": None, "error": None, "note": "", "items": [], "dropped": 0,
+                                               "dismissed": []}
+        return {**s, "live": s["run"] is not None and (s["run"] in self.harness.active() or s["run"] == self._checking)}
+
+    def _leave_out(self, state: dict) -> list[str]:
+        return [c.name for c in self.companies.all()] + state["dismissed"] + [i["name"] for i in state["items"]]
+
+    def suggest(self) -> int:
+        """Start the suggest role on the user's active searches; returns the run id."""
+        searches = [s for s in self.profiles.searches() if s.active]
+        if not searches:
+            raise WatchlistError("save at least one job search on the Profile page first")
+        with self._lock:
+            state = self.suggestions()
+            if state.pop("live"):
+                raise WatchlistError("the agent is making suggestions already")
+            task = ("The user's job searches:\n" + "\n".join(
+                        f"- titles: {', '.join(s.titles)}; keywords: {', '.join(s.keywords) or '(none)'}; "
+                        f"locations: {', '.join(s.locations) or '(none)'}; remote: {'yes' if s.remote else 'no'}"
+                        for s in searches)
+                    + f"\n\nSummary: {self.profiles.profile().summary or '(none)'}"
+                    + f"\n\nLeave out: {', '.join(self._leave_out(state)) or '(none)'}")
+            state.update(run=self.harness.start("suggest", task, on_done=self._suggested), error=None)
+            self.settings.set(SUGGESTIONS, state)
+            return state["run"]
+
+    def _suggested(self, run: Run, out) -> None:
+        """Keep the proposals whose website opens, each with the feed the finder found there. The
+        suggestions stay live until this is done (the run itself has ended by now)."""
+        self._checking, new, error = run.id, [], None if out is not None else (run.error or run.status)
+        try:
+            if out is not None:
+                with self._lock:
+                    known = {n.casefold() for n in self._leave_out(self.suggestions())}
+                proposed = list({c["name"].strip().casefold(): c for c in out["companies"]
+                                 if c["name"].strip() and c["name"].strip().casefold() not in known
+                                 and WEBSITE.match(c["website"].strip())}.values())
+                with ThreadPoolExecutor(5) as pool:  # each on its own host; the fetcher keeps each host's pace
+                    found = list(pool.map(lambda c: self.finder.find(c["name"].strip(), c["website"].strip()), proposed))
+                new = [{"name": c["name"].strip(), "website": c["website"].strip(), "why": c["why"],
+                        "careers_url": f.careers_url, "ats": f.ats, "board": f.board}
+                       for c, f in zip(proposed, found) if f.readable]
+        except Exception as e:  # noqa: BLE001  a page the parsers choke on must not leave suggestions running
+            error = f"the websites could not be checked: {type(e).__name__}"
+        finally:
+            with self._lock:
+                state = self.suggestions()
+                state.pop("live")
+                if error:
+                    state["error"] = error
+                else:
+                    state.update(items=state["items"] + new, dropped=len(out["companies"]) - len(new), note=out["note"])
+                self.settings.set(SUGGESTIONS, state)
+                self._checking = None
+
+    def _take(self, name: str) -> tuple[dict, dict]:
+        state = self.suggestions()
+        state.pop("live")
+        item = next((i for i in state["items"] if i["name"] == name), None)
+        if not item:
+            raise WatchlistError(f"no suggestion {name!r}")
+        state["items"].remove(item)
+        return state, item
+
+    def add_suggestion(self, name: str) -> Company:
+        with self._lock:
+            state, i = self._take(name)
+            if self.companies.named(name):
+                raise WatchlistError(f"{name} is already on the list")
+            c = self.companies.save(Company(name, website=i["website"], careers_url=i["careers_url"], ats=i["ats"],
+                                            ats_board=i["board"], suggested_by_agent=True))
+            self.settings.set(SUGGESTIONS, state)
+            return c
+
+    def dismiss_suggestion(self, name: str) -> None:
+        """Turned down: never proposed again."""
+        with self._lock:
+            state, _ = self._take(name)
+            state["dismissed"] = (state["dismissed"] + [name])[-500:]  # ponytail: the last 500 names
+            self.settings.set(SUGGESTIONS, state)

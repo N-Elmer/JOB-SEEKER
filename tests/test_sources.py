@@ -13,8 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from src.agent.tools.sources.ats import ATS, AshbySource, GreenhouseSource, LeverSource, WorkableSource
-from src.agent.tools.sources.boards import (BOARDS, ArbeitnowSource, HimalayasSource, JobicySource, RemoteOkSource,
-                                            RemotiveSource)
+from src.agent.tools.sources.boards import (BOARDS, ArbeitnowSource, HimalayasSource, JobicySource, JobTechSource,
+                                            RemoteOkSource, RemotiveSource)
 from src.agent.tools.sources.fetcher import Fetcher, FetchError
 from src.agent.tools.sources.job_source import html_to_text
 from src.database.database import Database
@@ -120,6 +120,11 @@ PAYLOADS = {  # each source's own shape, with invented content
     "/hm?q=backend+developer&page=1": {"limit": 20, "jobs": [{"guid": "https://himalayas.app/companies/example/jobs/x", "title": "Backend developer",
                                                               "applicationLink": "https://himalayas.app/companies/example/jobs/x", "companyName": "Example Corp",
                                                               "locationRestrictions": ["Exampleland"], "pubDate": 1796000000, "description": DESC}]},
+    "/jt?q=backend+developer&limit=100&sort=pubdate-desc": {"hits": [{
+        "id": "31", "headline": "Backend developer", "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/31",
+        "employer": {"name": "Example AB", "email": "you@example.com"}, "workplace_model": {"label": "Distansarbete"},
+        "workplace_address": {"city": None, "municipality": "Example City", "region": "Example County", "country": "Exampleland"},
+        "publication_date": "2026-12-01T09:00:00", "description": {"text": "Build invented & tested services."}}]},
     "/jc": {"jobs": [{"id": 9, "url": "https://jobicy.com/jobs/9-x", "jobTitle": "SRE", "companyName": "Example Corp", "jobGeo": "Anywhere",
                       "pubDate": "2026-12-03T00:00:00+00:00", "jobDescription": DESC}]},
 }
@@ -146,7 +151,9 @@ class AdapterTest(FakeServer):
                  (HimalayasSource, "/hm?", "backend developer", ("https://himalayas.app/companies/example/jobs/x",
                                                                  "https://himalayas.app/companies/example/jobs/x", "Backend developer",
                                                                  "Example Corp", "Exampleland", True)),
-                 (JobicySource, "/jc", "", ("9", "https://jobicy.com/jobs/9-x", "SRE", "Example Corp", "Anywhere", True))]
+                 (JobicySource, "/jc", "", ("9", "https://jobicy.com/jobs/9-x", "SRE", "Example Corp", "Anywhere", True)),
+                 (JobTechSource, "/jt?", "backend developer", ("31", "https://arbetsformedlingen.se/platsbanken/annonser/31",
+                                                              "Backend developer", "Example AB", "Example City, Example County, Exampleland", True))]
         for cls, api, board, want in cases:
             with self.subTest(cls.name):
                 postings = self.source(cls, api).fetch(board)
@@ -157,6 +164,7 @@ class AdapterTest(FakeServer):
                 self.assertTrue(p.posted_at.startswith("2026-"), p.posted_at)
                 self.assertIn("Build invented & tested services.", p.description)
         self.assertEqual(self.source(HimalayasSource, "/hm?").fetch(""), [])  # no title, no search
+        self.assertEqual(self.source(JobTechSource, "/jt?").fetch(""), [])
 
     def test_board_from_careers_url(self):
         cases = {GreenhouseSource: {"https://boards.greenhouse.io/example": "example",
@@ -176,9 +184,10 @@ class AdapterTest(FakeServer):
         sources = [cls(Fetcher()) for cls in (*ATS, *BOARDS)]
         reg.sync(sources)
         rows = {r["name"]: r for r in reg.all()}
-        self.assertEqual(set(rows), {"greenhouse", "lever", "ashby", "workable", "remotive", "arbeitnow", "remoteok", "himalayas", "jobicy"})
+        self.assertEqual(set(rows), {"greenhouse", "lever", "ashby", "workable", "remotive", "arbeitnow", "remoteok", "himalayas", "jobicy",
+                                     "jobtech"})
         self.assertTrue(all(r["terms_url"].startswith("https://") and r["terms_checked_on"] and r["enabled"] for r in rows.values()))
-        self.assertTrue(all(rows[n]["attribution"] for n in ("remotive", "arbeitnow", "remoteok", "himalayas", "jobicy")))
+        self.assertTrue(all(rows[n]["attribution"] for n in ("remotive", "arbeitnow", "remoteok", "himalayas", "jobicy", "jobtech")))
         self.assertTrue(reg.set_enabled("remoteok", False))
         reg.sync(sources)  # a restart refreshes the terms, keeps the switch
         self.assertFalse({r["name"]: r for r in reg.all()}["remoteok"]["enabled"])

@@ -80,6 +80,10 @@ class ApiBlueprint:
         bp.post("/companies/<int:company_id>/feed")(self.use_feed)
         bp.post("/companies/<int:company_id>/check")(self.check_company)
         bp.delete("/companies/<int:company_id>")(self.remove_company)
+        bp.get("/companies/suggestions")(self.suggestions)
+        bp.post("/companies/suggest")(self.suggest)
+        bp.post("/companies/suggestions/add")(self.add_suggestion)
+        bp.post("/companies/suggestions/dismiss")(self.dismiss_suggestion)
 
     def runs(self):
         active = set(self.harness.active())
@@ -236,6 +240,31 @@ class ApiBlueprint:
         if not self.watchlist.remove(company_id):
             abort(404)
         return jsonify(removed=True)
+
+    def suggestions(self):
+        return jsonify(self.watchlist.suggestions())
+
+    def suggest(self):
+        """Start the suggest role on the user's searches."""
+        try:
+            return jsonify(run=self.watchlist.suggest()), 202
+        except WatchlistError as e:
+            abort(409, str(e))
+        except NoEngine as e:
+            abort(409, str(e))
+
+    def add_suggestion(self):
+        try:
+            return jsonify(asdict(self.watchlist.add_suggestion(self._valid(_obj({"name": TEXT(120)}))["name"]))), 201
+        except WatchlistError as e:
+            abort(409, str(e))
+
+    def dismiss_suggestion(self):
+        try:
+            self.watchlist.dismiss_suggestion(self._valid(_obj({"name": TEXT(120)}))["name"])
+        except WatchlistError as e:
+            abort(409, str(e))
+        return jsonify(dismissed=True)
 
     @staticmethod
     def _valid(schema: dict) -> dict:

@@ -1,5 +1,5 @@
 .companies { max-width: 52rem; display: grid; gap: 1rem; }
-.companies form, .companies .list > li {
+.companies form, .companies #suggest, .companies .list > li {
   display: grid;
   gap: 0.6rem;
   background: var(--panel);

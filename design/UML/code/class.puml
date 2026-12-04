@@ -202,6 +202,7 @@ package "src/agent/tools" {
   class RemoteOkSource
   class HimalayasSource
   class JobicySource
+  class JobTechSource
   class CareersPageSource {
     +page(url) / postings(markup, url): JSON-LD
   }
@@ -270,6 +271,9 @@ package "src/service" {
     +use(id, ats, board, careers_url)
     +check(id): preview or run
     +remove(id)
+    +suggest(): run_id
+    +suggestions()
+    +add_suggestion(name) / dismiss_suggestion(name)
   }
   class Onboarding {
     +upload(filename, data)
@@ -313,6 +317,8 @@ package "src/controller + src/API" {
     +upload_cv() / ask()
     +companies() / add_company() / use_feed()
     +check_company() / remove_company()
+    +suggest() / suggestions()
+    +add_suggestion() / dismiss_suggestion()
   }
 }
 
@@ -327,6 +333,7 @@ JobSource <|-- ArbeitnowSource
 JobSource <|-- RemoteOkSource
 JobSource <|-- HimalayasSource
 JobSource <|-- JobicySource
+JobSource <|-- JobTechSource
 JobSource <|-- CareersPageSource
 JobSource --> Fetcher : one request per 3 s per host
 JobSource ..> Posting : fetch(board)
@@ -337,7 +344,9 @@ JobSeeker *-- CompaniesController
 Watchlist --> CompanyRepository
 Watchlist --> CareersFinder
 Watchlist --> JobSource : reads a board or page
-Watchlist --> Harness : discover role
+Watchlist --> Harness : discover and suggest roles
+Watchlist --> ProfileRepository : searches
+Watchlist --> SettingsRepository : suggestions
 Watchlist --> SourceRepository : switched on?
 CareersFinder --> Fetcher
 CompanyRepository ..> Company

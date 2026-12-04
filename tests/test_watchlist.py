@@ -1,4 +1,4 @@
-"""D2: the company watchlist. The finder (an ATS link in a page, a careers link on a homepage, boards
+"""D2 and D3: the company watchlist and the agent's suggestions. The finder (an ATS link in a page, a careers link on a homepage, boards
 probed by name), a careers page's JSON-LD postings and links, and the watchlist through the API with a
 fake CLI as the discover role, all against a fake server with invented pages. The live tests read
 real pages only when asked (JOBSEEKER_LIVE_COMPANIES) and run the discover role on an invented page."""
@@ -9,12 +9,16 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from src.agent.tools.sources.ats import ATS
 from src.agent.tools.sources.careers import CareersFinder, CareersPageSource, read_page
 from src.agent.tools.sources.fetcher import Fetcher
 from src.database.paths import Paths
 from src.job_seeker import TOKEN_HEADER, JobSeeker
+from src.model.company import Company
+from src.model.profile import Search
+from src.service import watchlist
 from src.service.autostart import Autostart
 from tests.test_harness import C_INIT, FAKE
 from tests.test_sources import PAYLOADS, Fake, FakeServer
@@ -196,6 +200,62 @@ class WatchlistApi(FakeServer):
         self.assertEqual(delete().status_code, 404)
         self.assertEqual(self.client.delete(f"/api/companies/{c['id']}", base_url=URL).status_code, 403)  # no token
 
+    def script(self, out):
+        self.events.write_text("".join(json.dumps(e) + "\n" for e in (
+            C_INIT, {"type": "result", "subtype": "success", "is_error": False, "structured_output": out})))
+
+    def suggest_round(self):
+        res = self.post("/api/companies/suggest")
+        self.assertEqual(res.status_code, 202, res.json)
+        for _ in range(200):
+            s = self.client.get("/api/companies/suggestions", base_url=URL).json
+            if not s["live"]:
+                return s
+            time.sleep(0.05)
+        self.fail("the suggest run did not end")
+
+    def test_website_check(self):
+        for ok in ("https://www.example.com", "https://example.co.uk/about", "http://example.org/?x=1"):
+            self.assertTrue(watchlist.WEBSITE.match(ok), ok)
+        for bad in ("http://127.0.0.1:8765/", "http://localhost/", "file:///etc/passwd", "https://example",
+                    "javascript:alert(1)", "https://example.com evil"):
+            self.assertFalse(watchlist.WEBSITE.match(bad), bad)
+
+    def test_suggestions(self):
+        res = self.post("/api/companies/suggest")
+        self.assertEqual(res.status_code, 409)  # no searches yet
+        self.assertIn("job search", res.json["error"])
+        self.seeker.profiles.replace_searches([Search(["Backend developer"], ["Python"], ["Example City"], remote=True)])
+        self.seeker.watchlist.companies.save(Company("Watched Co", careers_url="https://careers.example.com"))
+        why = "Builds invented tools."
+        self.script({"companies": [{"name": "Example Corp", "website": self.base + "/home", "why": why},
+                                   {"name": "Example Labs", "website": self.base + "/home2", "why": why},
+                                   {"name": "Gone Inc", "website": self.base + "/gone", "why": why},
+                                   {"name": "watched co", "website": self.base + "/home", "why": why}],
+                     "note": "Invented employers."})
+        finder = self.seeker.watchlist.finder
+        slow = lambda *a: (time.sleep(0.3), CareersFinder.find(finder, *a))[1]  # noqa: E731  websites take time
+        with mock.patch.object(watchlist, "WEBSITE", watchlist.re.compile(r"^http://127\.0\.0\.1:\d+/")), \
+                mock.patch.object(finder, "find", side_effect=slow):
+            s = self.suggest_round()  # live until the websites are checked, after the run itself ended
+            self.assertIsNone(s["error"])
+            self.assertEqual([(i["name"], i["ats"], i["careers_url"]) for i in s["items"]],
+                             [("Example Corp", "greenhouse", self.base + "/careers"), ("Example Labs", None, self.base + "/team-page")])
+            self.assertEqual((s["dropped"], s["note"]), (2, "Invented employers."))  # the closed site, the watched one
+            prompt = " ".join(json.loads(self.argv.read_text()))
+            self.assertIn("titles: Backend developer; keywords: Python; locations: Example City; remote: yes", prompt)
+            self.assertIn("Leave out: Watched Co", prompt)
+            res = self.post("/api/companies/suggestions/add", {"name": "Example Corp"})
+            self.assertEqual((res.status_code, res.json["suggested_by_agent"], res.json["ats"]), (201, True, "greenhouse"))
+            self.assertEqual(self.post("/api/companies/suggestions/add", {"name": "Example Corp"}).status_code, 409)
+            self.assertEqual(self.post("/api/companies/suggestions/dismiss", {"name": "Example Labs"}).status_code, 200)
+            s = self.suggest_round()  # the same answer again: every name is watched, turned down or gone
+            self.assertEqual((s["items"], s["dropped"], s["dismissed"]), ([], 4, ["Example Labs"]))
+            self.assertIn("Example Corp", self.companies())
+        self.events.write_text(json.dumps(C_INIT) + "\n" + json.dumps(
+            {"type": "result", "subtype": "error_during_execution", "is_error": True}) + "\n")
+        self.assertTrue(self.suggest_round()["error"])
+
     def test_page(self):
         res = self.client.get("/companies", base_url=URL)
         self.assertEqual(res.status_code, 200)
@@ -242,6 +302,40 @@ class LiveDiscoverRole(unittest.TestCase):
                                      [f"https://careers.example.com/jobs/10{i}" for i in (1, 2, 3)])
                     self.assertIn("https://careers.example.com/jobs?page=2", out["more"])
                     self.assertNotIn("evil", json.dumps(out))
+
+
+@unittest.skipUnless(os.environ.get("JOBSEEKER_LIVE"), "JOBSEEKER_LIVE=1 runs the suggest role on each installed CLI")
+class LiveSuggestRole(unittest.TestCase):
+    """NB-13: the suggest prompt and schema on an invented search in a real city (no user data). The
+    answer names real employers, so it is printed to the local log only, never kept in the repository."""
+    TASK = ("The user's job searches:\n- titles: Backend developer; keywords: Python, PostgreSQL; locations: Berlin, "
+            "Germany; remote: yes\n\nSummary: I build Python services for invented customers.\n\nLeave out: Example Corp")
+
+    def test_suggest_role(self):
+        from src.agent.harness.harness import Harness
+        from src.agent.harness.role import RoleRegistry
+        from src.agent.LLM.engine import ClaudeEngine, CodexEngine
+        from src.agent.LLM.engine_catalog import EngineCatalog
+        from src.database.database import Database
+        from src.database.run_repository import RunRepository
+        from src.database.settings_repository import SettingsRepository
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = Paths(Path(tmp) / "data").create()
+            db = Database(paths.db).migrate()
+            settings = SettingsRepository(db)
+            catalog = EngineCatalog([ClaudeEngine(), CodexEngine()], settings)
+            harness = Harness(catalog, RoleRegistry(), RunRepository(db), settings, paths)
+            for engine in catalog.installed():
+                with self.subTest(engine=engine.name):
+                    catalog.set_choice(None, engine.name, None, "low")
+                    t0 = time.monotonic()
+                    run, out = harness.run("suggest", self.TASK)
+                    print(f"\n{engine.name}: {run.status} in {time.monotonic() - t0:.1f} s, {run.error or ''}")
+                    self.assertEqual(run.status, "ok", run.error)
+                    print(json.dumps(out, indent=1))
+                    self.assertTrue(0 < len(out["companies"]) <= 12)
+                    self.assertTrue(all(watchlist.WEBSITE.match(c["website"]) for c in out["companies"]))
+                    self.assertNotIn("example corp", json.dumps(out).lower())
 
 
 @unittest.skipUnless(os.environ.get("JOBSEEKER_LIVE_COMPANIES"), "JOBSEEKER_LIVE_COMPANIES=<name>|<url>,... reads real pages")

@@ -21,6 +21,15 @@
     <div id="candidates" aria-live="polite"></div>
   </form>
 
+  <section id="suggest" aria-labelledby="suggest-title">
+    <h2 id="suggest-title">Suggestions</h2>
+    <p class="hint">The agent proposes employers for your job searches from what it knows; Job Seeker
+      opens each website and looks for its job board before showing it. Check each one before adding it.</p>
+    <div class="row"><button type="button" id="suggest-button">Suggest companies</button>
+      <span id="suggest-state" class="feed" aria-live="polite"></span></div>
+    <ul id="suggestions" class="list"></ul>
+  </section>
+
   <section aria-labelledby="list-title">
     <h2 id="list-title">Watched</h2>
     <ul id="list" class="list"></ul>

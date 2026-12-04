@@ -76,7 +76,7 @@ class JobSeeker:
         self.source_register = SourceRepository(self.db)
         self.source_register.sync(self.sources.values())
         self.watchlist = Watchlist(CompanyRepository(self.db), CareersFinder(self.fetcher, self.sources), self.sources,
-                                   self.source_register, self.harness)
+                                   self.source_register, self.harness, self.profiles, self.settings)
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
