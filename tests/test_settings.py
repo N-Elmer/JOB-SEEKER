@@ -51,7 +51,7 @@ class SettingsTest(unittest.TestCase):
     def test_defaults_then_a_valid_change(self):
         s = self.get("/api/settings").json
         self.assertEqual(s["preferences"], {"search_every_hours": 6, "quiet_hours": None, "paused": False,
-                                            "daily_run_budget": 40, "console_view": "readable",
+                                            "daily_run_budget": 40, "console_view": "readable", "private_terms": [],
                                             "decision_model": "laya", "judge_model": "gemma4:e4b",
                                             "embedding_model": "embeddinggemma", "local_ai_device": "auto"})
         self.assertEqual((s["autostart"], s["budget_left"], s["held"]), (False, 40, None))

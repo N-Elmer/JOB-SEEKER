@@ -17,6 +17,9 @@ PREFERENCES = {
     "paused": (False, {"type": "boolean"}),  # background work held; what the user starts still runs
     "daily_run_budget": (40, {"type": "integer", "minimum": 0, "maximum": 1000}),  # ponytail: 40 is a guess
     "console_view": ("readable", {"enum": ["readable", "raw"]}),  # the Console's view when it opens
+    # details replaced by placeholders before a task goes to the online AI, put back in its answer
+    "private_terms": ([], {"type": "array", "maxItems": 200, "uniqueItems": True,
+                           "items": {"type": "string", "minLength": 2, "maxLength": 200}}),
     # the local models (Ollama, F7); chosen in S7 and S8. A new embedding model needs its vectors made
     # again, and for mail a clean replay before it applies (contract 5)
     "decision_model": ("laya", MODEL),

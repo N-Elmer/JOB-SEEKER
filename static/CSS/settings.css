@@ -13,7 +13,8 @@
 .settings .check { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .settings .engine-state { color: var(--muted); }
 .settings .engine-state.bad { color: var(--bad); }
-.settings input, .settings select { font: inherit; color: inherit; background: var(--bg);
+.settings input, .settings select, .settings textarea { font: inherit; color: inherit; background: var(--bg);
   border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.4rem; }
 .settings input[type="number"] { width: 5.5rem; }
 .settings .actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.settings textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 0.3rem; }

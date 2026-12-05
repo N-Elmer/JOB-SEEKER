@@ -20,6 +20,18 @@
     <fieldset id="roles"><legend>Per role (a role's own choice wins)</legend></fieldset>
   </form>
 
+  <form id="private" aria-labelledby="private-title">
+    <h2 id="private-title">Private details</h2>
+    <p class="hint">Details the online AI never sees. Before your CV, cover letter or anything else goes
+      to it, each one is replaced by a placeholder such as &lt;PRIVATE_1&gt;; its answer gets the real
+      text back on this computer before you see it. One per line: your name, phone, address, links,
+      an employer or school you would rather not share. Capitals do not matter. The lines with your
+      name and contact details, and your letter's letterhead, are left out of the CV and letter anyway.</p>
+    <label>Keep private <textarea name="private_terms" rows="6" spellcheck="false"
+      placeholder="<YOUR_NAME>&#10;you@example.com&#10;https://github.com/you"></textarea></label>
+    <div class="actions"><button type="submit">Save private details</button></div>
+  </form>
+
   <form id="background" aria-labelledby="background-title">
     <h2 id="background-title">Background work</h2>
     <p class="hint" id="held"></p>

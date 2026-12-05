@@ -2,7 +2,11 @@
 
 Contract 8: background runs (started by the scheduler) are held while the user has paused them, in
 quiet hours and once the daily run budget is used; runs the user starts always run. Telling the user
-is the scheduler's job (D6)."""
+is the scheduler's job (D6).
+
+The private details the user lists in Settings never reach the engine: a run's task carries
+placeholders instead, and its answer gets the real text back before anyone reads it (Placeholders).
+ponytail: only the task is masked; a role with tools would need its tool results masked too."""
 
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ from src.agent.LLM.run_event import RunEvent
 from src.database.paths import ROOT, Paths
 from src.database.run_repository import RunRepository
 from src.database.settings_repository import SettingsRepository
+from src.model.placeholders import Placeholders
 from src.model.preferences import in_window
 from src.model.run import Run
 
@@ -62,17 +67,17 @@ class Harness:
         """One run of a role on `task` (the data for this run, appended to the role's prompt). Blocks
         until it ends; returns the recorded run and its validated output (None unless status ok).
         `engine` runs that CLI with its own defaults instead of the saved choice (the check role)."""
-        return self._execute(self._prepare(role_name, task, background, job_id, engine, on_event))
+        return self._execute(*self._prepare(role_name, task, background, job_id, engine, on_event))
 
     def start(self, role_name: str, task: str, on_done: Callable[[Run, object], None] | None = None, **kw) -> int:
         """The same, in a thread: returns the run's id at once; `on_done(run, output)` hears the end."""
-        agent = self._prepare(role_name, task, kw.get("background", False), kw.get("job_id"), kw.get("engine"),
-                              kw.get("on_event"))
-
-        threading.Thread(target=self._execute, args=(agent, on_done), daemon=True, name=f"run-{agent.run.id}").start()
+        agent, private = self._prepare(role_name, task, kw.get("background", False), kw.get("job_id"), kw.get("engine"),
+                                       kw.get("on_event"))
+        threading.Thread(target=self._execute, args=(agent, private, on_done), daemon=True,
+                         name=f"run-{agent.run.id}").start()
         return agent.run.id
 
-    def _prepare(self, role_name, task, background, job_id, engine, on_event) -> AgentRun:
+    def _prepare(self, role_name, task, background, job_id, engine, on_event) -> tuple[AgentRun, Placeholders]:
         role = self.roles.get(role_name)
         reason = self.held() if background else None
         if reason:
@@ -91,7 +96,8 @@ class Harness:
         run.log_path = str(self.paths.runs / f"{run.id}.jsonl")
         self.runs.save(run)
         mcp = {"command": sys.executable, "args": [str(MCP_SERVER), "--role", role_name]} if role.tools else None
-        prompt = role.prompt + (f"\n\n{task}" if task else "")
+        private = Placeholders(self.settings.preference("private_terms"))
+        prompt = role.prompt + (f"\n\n{private.hide(task)}" if task else "")
 
         seq = itertools.count(1)  # the same numbering as replay(), so a page can join replay and live
 
@@ -105,12 +111,12 @@ class Harness:
             self._active[run.id] = agent
         self.listener({"run": run.id, "kind": "start", "role": role_name, "engine": run.engine, "model": run.model,
                        "fallback": choice.fallback})
-        return agent
+        return agent, private
 
-    def _execute(self, agent: AgentRun, on_done=None) -> tuple[Run, object]:
+    def _execute(self, agent: AgentRun, private: Placeholders, on_done=None) -> tuple[Run, object]:
         run, output = agent.run, None
         try:
-            output = agent.execute()
+            output = private.restore(agent.execute())
         except Exception as e:  # noqa: BLE001  a run that cannot start is recorded, not lost
             if run.status == "running":
                 run.finish("failed", f"{type(e).__name__}: {e}")

@@ -148,6 +148,10 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
 
 ## 6. Privacy and data
 
+- What goes to the online AI (Claude Code, Codex) is the least a role needs: the CV's and letter's
+  name and contact lines and the letter's letterhead are left out, and every private detail the user
+  lists in Settings is replaced by a placeholder before a run's task leaves the computer and put
+  back in the answer on this computer (decided with the user 2026-12-05).
 - Telegram accepts messages only from the paired chat. Telegram and email messages carry the job
   summary and links; CV files are sent only when the user asks for them.
 - Credentials (Telegram bot token, SMTP app password) live in the system keyring, never in the

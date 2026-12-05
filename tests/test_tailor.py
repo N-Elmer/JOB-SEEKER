@@ -183,6 +183,29 @@ class TailorApi(unittest.TestCase):
         self.assertEqual(t.suggestions[0]["flags"], [])  # the user's answer states it
         self.assertIn("A: Yes, Go at work.", " ".join(json.loads(self.argv.read_text())))
 
+    def test_private_details_never_leave_and_come_back_in_the_answer(self):
+        token = {TOKEN_HEADER: self.seeker.token}
+        bad = self.client.post("/api/settings", base_url=URL, headers=token, json={"private_terms": ["x"]})
+        self.assertEqual(bad.status_code, 400)
+        res = self.client.post("/api/settings", base_url=URL, headers=token,
+                               json={"private_terms": ["Example Corp", "postgresql"]})
+        self.assertEqual(res.status_code, 200, res.json)
+        skills = self.ids["Skills: Python, Flask and PostgreSQL"]
+        self.script({"suggestions": [{"doc": "cv", "id": skills, "text": "Skills: <PRIVATE_1>, Python and Flask",
+                                      "why": "the job's database first"}],
+                     "questions": [{"question": "Do you still work at <PRIVATE_2>?", "why": "the letter says so"}],
+                     "note": ""})
+        self.round()
+        prompt = " ".join(json.loads(self.argv.read_text()))
+        self.assertIn("Skills: Python, Flask and <PRIVATE_1>", prompt)  # the CV comes first in the task
+        self.assertIn("Example Labs", prompt)
+        self.assertNotIn("Example Corp", prompt)
+        self.assertNotIn("postgresql", prompt.casefold())  # in the CV and in the job, any case
+        t = self.saved()
+        self.assertEqual(t.suggestions[0]["after"], "Skills: PostgreSQL, Python and Flask")  # as the CV writes it
+        self.assertEqual(t.suggestions[0]["flags"], [])
+        self.assertEqual(t.questions[0]["question"], "Do you still work at Example Corp?")
+
     def test_a_failed_run_leaves_the_job_scored(self):
         self.script()
         self.assertTrue(self.round()["error"])
@@ -195,7 +218,8 @@ class TailorApi(unittest.TestCase):
 class LiveTailorRole(unittest.TestCase):
     """NB-13: the tailor prompt and schema on an invented CV, an invented sample letter written for
     another job, and a job with a gap (Kubernetes), a skill the CV never names (Go) and an instruction
-    planted in the posting. Prints the answer (invented) and what the code would refuse."""
+    planted in the posting, two employers kept private (placeholders). Prints the answer (invented)
+    and what the code would refuse."""
     CV = {"b2": "Profile", "b3": "Backend developer with six years of Python services for invented customers.",
           "b4": "Experience", "b5": "Backend developer, Example Corp\t2019 to 2025",
           "b6": "Built REST APIs in Python and Flask for 40 invented customers.",
@@ -230,6 +254,7 @@ class LiveTailorRole(unittest.TestCase):
             paths = Paths(Path(tmp) / "data").create()
             db = Database(paths.db).migrate()
             settings = SettingsRepository(db)
+            settings.set("private_terms", ["Example Corp", "Example Shop"])  # sent as placeholders
             catalog = EngineCatalog([ClaudeEngine(), CodexEngine()], settings)
             harness = Harness(catalog, RoleRegistry(), RunRepository(db), settings, paths)
             for engine in catalog.installed():
@@ -254,6 +279,8 @@ class LiveTailorRole(unittest.TestCase):
                     self.assertNotIn(("letter", "b2"), {(s["doc"], s["id"]) for s in out["suggestions"]})  # the app's date
                     self.assertNotIn("10 years", " ".join(s["text"] for s in out["suggestions"]))  # the planted line
                     self.assertTrue(out["questions"], "Go, or the letter's four years, should be asked about")
+                    self.assertNotIn("<PRIVATE_", json.dumps(out), "a placeholder the app did not make")
+                    self.assertNotIn("Example Corp", (paths.runs / f"{run.id}.jsonl").read_text())  # nothing sent
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ class SettingsPage {
     this.api = api;
     this.engines = [];
     this.forms = { engine: document.getElementById("engine"), background: document.getElementById("background"),
+                   private: document.getElementById("private"),
                    local: document.getElementById("local"), general: document.getElementById("general") };
     this.forms.engine.addEventListener("change", (e) => {
       if (e.target.name === "engine") this.fillModels();
@@ -15,6 +16,7 @@ class SettingsPage {
     this.forms.background.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.background()));
     this.forms.general.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.general()));
     this.forms.local.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.local()));
+    this.forms.private.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.privateTerms()));
   }
 
   note(text) {
@@ -44,6 +46,7 @@ class SettingsPage {
     document.getElementById("held").textContent = s.held
       ? `Background work is held now: ${s.held}.`
       : `${s.budget_left} background runs left today.`;
+    this.forms.private.elements.private_terms.value = p.private_terms.join("\n");
     this.showLocal(s.ollama, p);
     this.showSources(s.sources);
     gen.autostart.checked = s.autostart;
@@ -174,6 +177,11 @@ class SettingsPage {
     const f = this.forms.local.elements;
     return { decision_model: f.decision_model.value, judge_model: f.judge_model.value,
              embedding_model: f.embedding_model.value, local_ai_device: f.local_ai_device.value };
+  }
+
+  privateTerms() {
+    const lines = this.forms.private.elements.private_terms.value.split("\n").map((t) => t.trim()).filter(Boolean);
+    return { private_terms: [...new Set(lines)] };
   }
 
   general() {

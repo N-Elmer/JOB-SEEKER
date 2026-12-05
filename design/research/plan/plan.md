@@ -989,6 +989,12 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       letter's out-of-date "four years", left the date alone, ignored the planted line; the
       code refused one too-long letter paragraph each. On the user's own CV and letter (local,
       counts only): 11 suggestions (2 CV, 9 letter), 4 questions, 3 refused as too long.
+      Private details (asked by the user 2026-12-05): Settings has a "Private details" list; the
+      harness replaces each in every run's task with a placeholder (<PRIVATE_1>, matched without
+      case, each spelling its own) and puts the real text back in the answer before anyone reads
+      it (`Placeholders`, src/model/placeholders.py), so it covers every online role. Live (NB-13)
+      on both CLIs with two employers kept private: both used the placeholders in their
+      questions, the answers came back with the real names, the run logs never held them.
 - [ ] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will
       need; Approve / Edit / Reject (with reason) / Snooze.
 - [ ] T4 Approval tokens.

@@ -23,6 +23,10 @@ package "src/model" {
   class HonestyCheck {
     +flags(id, text): new numbers, titles, names, job words
   }
+  class Placeholders {
+    +hide(task): task with <PRIVATE_n>
+    +restore(answer): real details back
+  }
   class Profile {
     +personal(text): name or contacts?
   }
@@ -401,6 +405,7 @@ Scheduler --> Matcher : batches
 Scheduler --> Tailor : best new matches
 JobSeeker *-- Tailor
 Tailor --> Harness : tailor role
+Harness ..> Placeholders : private details from Settings
 Tailor --> CvDocument : CV and sample letter
 Tailor --> HonestyCheck
 Tailor --> LibreOffice : PDFs
