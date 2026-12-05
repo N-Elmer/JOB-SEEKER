@@ -995,6 +995,8 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       it (`Placeholders`, src/model/placeholders.py), so it covers every online role. Live (NB-13)
       on both CLIs with two employers kept private: both used the placeholders in their
       questions, the answers came back with the real names, the run logs never held them.
+      An "Add my details from my profile" button fills the list with the profile's name, email,
+      phone and links (new ones only, any case); nothing is kept until the user saves.
 - [ ] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will
       need; Approve / Edit / Reject (with reason) / Snooze.
 - [ ] T4 Approval tokens.

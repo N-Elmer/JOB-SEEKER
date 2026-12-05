@@ -17,6 +17,7 @@ class SettingsPage {
     this.forms.general.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.general()));
     this.forms.local.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.local()));
     this.forms.private.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.privateTerms()));
+    document.getElementById("from-profile").addEventListener("click", () => this.fromProfile());
   }
 
   note(text) {
@@ -182,6 +183,23 @@ class SettingsPage {
   privateTerms() {
     const lines = this.forms.private.elements.private_terms.value.split("\n").map((t) => t.trim()).filter(Boolean);
     return { private_terms: [...new Set(lines)] };
+  }
+
+  // the profile's name, email, phone and links added to the list; saved only with Save
+  async fromProfile() {
+    let p;
+    try {
+      ({ profile: p } = await this.api.get("/api/profile"));
+    } catch (err) {
+      return this.note(`Could not read your profile: ${err.message}`);
+    }
+    const box = this.forms.private.elements.private_terms, have = box.value.split("\n").map((t) => t.trim()).filter(Boolean);
+    const known = new Set(have.map((t) => t.toLowerCase()));
+    const add = [p.name, p.email, p.phone, ...(p.links || [])].map((t) => (t || "").trim())
+      .filter((t) => t.length >= 2 && !known.has(t.toLowerCase()) && known.add(t.toLowerCase()));
+    box.value = [...have, ...add].join("\n");
+    this.note(add.length ? `${add.length} added from your profile. Press Save private details to keep them.`
+      : "Nothing new to add: your profile's name, email, phone and links are listed already, or not filled in.");
   }
 
   general() {

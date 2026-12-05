@@ -34,8 +34,8 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
   your own sample cover letter, and asks you when it is not sure. Nothing changes until you accept a
   suggestion; your CV's and letter's layout never changes, and it never invents.
 - **Keeps your private details private.** List in Settings what the online AI must never see (your
-  name, phone, links, an employer): each is swapped for a placeholder before anything is sent and
-  put back on your computer before you see the answer.
+  name, phone, links, an employer; one button adds those from your profile): each is swapped for a
+  placeholder before anything is sent and put back on your computer before you see the answer.
 - **Fills the form, never submits it.** After your approval it fills the application in a visible
   Chrome window and hands it to you. Seven guard layers, in code, stop it from sending a form.
 - **Keeps a record of every application:** the posting, its address, the CV and cover letter used
