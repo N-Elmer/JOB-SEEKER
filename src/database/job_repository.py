@@ -8,6 +8,7 @@ from pathlib import Path
 
 from src.database.database import Database
 from src.model.job import Job, Match, Tailoring
+from src.model.profile import now
 
 COLUMNS = tuple(f.name for f in fields(Job) if f.name != "id")
 
@@ -36,10 +37,29 @@ class JobRepository:
         return job
 
     def save(self, jobs: list[Job]) -> None:
-        """What the prefilter decided."""
+        """What the prefilter decided, and a snoozed job's state."""
         with self.db.connect() as con:
-            con.executemany("UPDATE job SET state = ?, prefilter_score = ?, filter_reason = ?, duplicate_of = ? WHERE id = ?",
-                            [(j.state, j.prefilter_score, j.filter_reason, j.duplicate_of, j.id) for j in jobs])
+            con.executemany("UPDATE job SET state = ?, prefilter_score = ?, filter_reason = ?, duplicate_of = ?, "
+                            "snooze_until = ? WHERE id = ?", [(j.state, j.prefilter_score, j.filter_reason, j.duplicate_of,
+                                                               j.snooze_until, j.id) for j in jobs])
+
+    def decide(self, job: Job, verdict: str, reason: str | None = None) -> None:
+        """The user's decision (reject, snooze, edit) and the job's new state, together; T6 learns from them."""
+        with self.db.connect() as con:
+            con.execute("INSERT INTO decision (job_id, verdict, reason, at) VALUES (?, ?, ?, ?)",
+                        (job.id, verdict, reason, now()))
+            con.execute("UPDATE job SET state = ?, snooze_until = ? WHERE id = ?", (job.state, job.snooze_until, job.id))
+
+    def decisions(self, job_id: int) -> list[dict]:
+        with self.db.connect() as con:
+            return [dict(r) for r in con.execute("SELECT verdict, reason, at FROM decision WHERE job_id = ? ORDER BY id",
+                                                 (job_id,))]
+
+    def snoozed_until(self, stamp: str) -> list[Job]:
+        """Snoozed jobs whose time has come."""
+        with self.db.connect() as con:
+            return [self._job(r) for r in con.execute(
+                "SELECT * FROM job WHERE state = 'snoozed' AND snooze_until <= ?", (stamp,))]
 
     def save_match(self, job: Job, match: Match) -> None:
         """The verdict and the job's new state, together."""
@@ -86,7 +106,7 @@ class JobRepository:
         f = Path(t.folder)
         row = (t.job_id, str(f / "cv.docx"), str(f / "cv.pdf"), str(f / "letter.docx"), str(f / "letter.pdf"),
                json.dumps({"suggestions": t.suggestions, "questions": t.questions, "answers": t.answers,
-                           "accepted": t.accepted, "refused": t.refused}),
+                           "accepted": t.accepted, "refused": t.refused, "confirmed": t.confirmed}),
                json.dumps([dict(f, id=s["id"], doc=s["doc"]) for s in t.suggestions for f in s["flags"]]),
                json.dumps(t.fit), t.note, t.content_hash, t.run_id, t.created_at)
         with self.db.connect() as con:
@@ -112,7 +132,7 @@ class JobRepository:
             out[r["job_id"]] = Tailoring(r["job_id"], str(Path(r["cv_docx"]).parent), d.get("suggestions", []),
                                          d.get("questions", []), d.get("answers", []), d.get("accepted"),
                                          d.get("refused", []), json.loads(r["fit_json"] or "[]"), r["note"] or "",
-                                         r["content_hash"], r["run_id"], r["created_at"], r["id"])
+                                         r["content_hash"], r["run_id"], r["created_at"], d.get("confirmed", []), r["id"])
         return out
 
     def counts(self) -> dict[str, int]:

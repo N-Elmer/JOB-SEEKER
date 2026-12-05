@@ -33,7 +33,10 @@ text, its buttons on the first line, and its last read as a scrolling list of li
 errors in the error colour), and the Inbox (a search panel, then a row of tab buttons, the chosen
 one outlined in the accent colour, each with its count; one panel per job: the linked title with
 the score in bold on the right, company and place in muted text, reasons and gaps as short lists,
-flags in the warning colour, the source credit last in muted text; a suggestion shows its old
-text struck through in muted text and the new in the success colour, its reason in muted text and its flags in the
-warning colour, with its checkbox on the left; questions sit in a panel above with a text box
-each).
+flags in the warning colour, the source credit last in muted text, and a Review link), and the
+Review page (the title and a muted line under it, the decision panel, then three panels side by
+side on a wide window and stacked on a narrow one: the job's text in a scrolling block, To check
+with short headings, and the CV and letter with tabs like the Inbox's; a suggestion shows its
+checkbox on the left, its old text struck through in muted text, the new in a text box, its
+reason in muted text and its flags in the warning colour; the PDFs fill their panel on a white
+page).

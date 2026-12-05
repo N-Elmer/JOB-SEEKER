@@ -61,7 +61,8 @@ class Tailoring:
     """One round of the tailor role for one job (T2): suggestions the user accepts or not, questions
     for the user, and, once the user has chosen, the files made from the accepted suggestions only
     (cv.docx, cv.pdf, letter.docx, letter.pdf in `folder`). `content_hash` covers both Word files,
-    so an approval (T4) is void once either changes."""
+    so an approval (T4) is void once either changes. A suggestion the honesty check flagged blocks
+    approval until the user confirms it is true (`confirmed`, T3) or makes the files without it."""
     job_id: int
     folder: str
     # [{"n", "doc": "cv" | "letter", "id", "before", "after", "why", "flags": [{"term", "kind"}]}]
@@ -75,7 +76,13 @@ class Tailoring:
     content_hash: str = ""
     run_id: int | None = None
     created_at: str = field(default_factory=lambda: now())
+    confirmed: list[int] = field(default_factory=list)  # flagged suggestions the user says are true
     id: int | None = None
+
+    def unconfirmed(self) -> list[int]:
+        """The accepted suggestions with honesty flags the user has not confirmed yet."""
+        return [s["n"] for s in self.suggestions if s["n"] in (self.accepted or []) and s["flags"]
+                and s["n"] not in self.confirmed]
 
 
 @dataclass
@@ -96,6 +103,7 @@ class Job:
     prefilter_score: float | None = None
     filter_reason: str | None = None
     duplicate_of: int | None = None
+    snooze_until: str | None = None  # a snoozed job comes back for review then (T3)
     id: int | None = None
 
     @classmethod
@@ -129,6 +137,22 @@ class Job:
         if self.state not in ("tailored", "ready_for_review"):
             raise ValueError(f"a {self.state} job is not tailored")
         self.state = "ready_for_review"
+
+    def reject(self) -> None:
+        """The user does not want it (the reason goes with the decision); it is never put forward again."""
+        if self.state not in ("scored", "tailored", "ready_for_review", "snoozed"):
+            raise ValueError(f"a {self.state.replace('_', ' ')} job cannot be rejected")
+        self.state, self.snooze_until = "rejected", None
+
+    def snooze(self, until: str) -> None:
+        if self.state != "ready_for_review":
+            raise ValueError(f"only a job ready for review is snoozed; this one is {self.state.replace('_', ' ')}")
+        self.state, self.snooze_until = "snoozed", until
+
+    def wake(self) -> None:
+        if self.state != "snoozed":
+            raise ValueError(f"a {self.state} job is not snoozed")
+        self.state, self.snooze_until = "ready_for_review", None
 
     def filter_out(self, reason: str, duplicate_of: int | None = None) -> None:
         if self.state != "discovered":

@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS job (
     -- D4 (Database.ADDED adds them to an older database)
     company TEXT, remote INTEGER, prefilter_score REAL, filter_reason TEXT,
     duplicate_of INTEGER REFERENCES job(id),
+    snooze_until TEXT,  -- T3
     -- the job's states (stateMachine.puml); the Job class owns the transitions
     state TEXT NOT NULL DEFAULT 'discovered' CHECK (state IN (
         'discovered', 'filtered_out', 'scored', 'archived', 'tailored', 'ready_for_review', 'rejected',

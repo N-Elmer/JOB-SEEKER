@@ -82,6 +82,7 @@ entity job {
   prefilter_score
   filter_reason
   duplicate_of
+  snooze_until
 }
 entity match {
   *job_id

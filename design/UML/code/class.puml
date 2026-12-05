@@ -49,7 +49,7 @@ package "src/model" {
     +filter_out(reason, duplicate_of)
     +score(match, min_score): scored or archived
     +approve(approval)
-    +reject(reason)
+    +reject() / snooze(until) / wake()
   }
   class Match {
     +score, reasons, gaps
@@ -59,6 +59,8 @@ package "src/model" {
     +suggestions (before, after, why, flags)
     +questions, answers, accepted
     +refused, fit, note, content_hash
+    +confirmed
+    +unconfirmed(): flagged changes blocking approval
   }
   class Approval {
     +is_valid_for(tailoring, answers): bool
@@ -118,6 +120,8 @@ package "src/database" {
     +recent(state, limit) / counts()
     +to_match(limit) / save_match(job, match)
     +matches(ids)
+    +decide(job, verdict, reason) / decisions(job)
+    +snoozed_until(time)
   }
   class ApplicationRepository
   class MailRepository
@@ -278,6 +282,7 @@ package "src/service" {
     +due(): bool
     +search_now(): bool
     +state(): last round, next
+    +wake(): snoozed jobs back
   }
   class Tray {
     +run()
@@ -309,7 +314,8 @@ package "src/service" {
   class Tailor {
     +start(job, background, answers): run_id
     +suggest(job, docs, answer): Tailoring
-    +build(job, accepted): Tailoring
+    +build(job, accepted, wording): Tailoring
+    +confirm(job, flagged): Tailoring
     +waiting(n): best matches
   }
   class JobIntake {

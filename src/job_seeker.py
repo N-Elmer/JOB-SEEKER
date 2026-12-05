@@ -35,6 +35,7 @@ from src.agent.tools.sources.fetcher import Fetcher
 from src.controller.companies_controller import CompaniesController
 from src.controller.console_controller import ConsoleController
 from src.controller.inbox_controller import InboxController
+from src.controller.review_controller import ReviewController
 from src.controller.profile_controller import ProfileController
 from src.controller.settings_controller import SettingsController
 from src.agent.tools.vector_store import VectorStore
@@ -90,7 +91,7 @@ class JobSeeker:
         self.matcher = Matcher(self.harness, self.jobs, self.profiles)
         self.tailor = Tailor(self.harness, self.jobs, self.profiles, self.office, self.paths)
         self._notifier: DesktopNotifier | None = None
-        self.scheduler = Scheduler(self.sources, self.source_register, self.watchlist, self.intake, self.matcher,
+        self.scheduler = Scheduler(self.sources, self.source_register, self.watchlist, self.intake, self.jobs, self.matcher,
                                    self.tailor, self.harness, self.profiles, self.settings, self._notify, self._settings_changed)
         self.app = self._flask()
         self._server = None
@@ -108,6 +109,7 @@ class JobSeeker:
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(CompaniesController(self.token).blueprint)
         app.register_blueprint(InboxController(self.token).blueprint)
+        app.register_blueprint(ReviewController(self.token).blueprint)
         app.register_blueprint(SettingsController(self.token).blueprint)
         return app
 

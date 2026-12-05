@@ -27,8 +27,11 @@ ReadyForReview --> Tailored : user answers again
 
 state "Ready for review" as ReadyForReview
 ReadyForReview --> Rejected : user rejects (reason kept)
-ReadyForReview --> Snoozed : user snoozes
-Snoozed --> ReadyForReview : snooze ends
+Scored --> Rejected : user rejects
+Tailored --> Rejected : user rejects
+Snoozed --> Rejected : user rejects
+ReadyForReview --> Snoozed : user snoozes (a day to 2 weeks)
+Snoozed --> ReadyForReview : the scheduler wakes it\n(desktop notification)
 ReadyForReview --> ReadyToFill : user approves (app or Telegram)\napproval token bound to CV, letter, answers
 
 state "Ready to fill" as ReadyToFill

@@ -14,7 +14,10 @@ names and terms, and in the CV words of the job the CV never used.
 
 Answering the questions starts a new round with every answer so far. When the user has chosen,
 both files are made in the round's folder (data/tailoring/<job>/<run>/), rendered by LibreOffice,
-and fit-checked against the master and the letter as they render here."""
+and fit-checked against the master and the letter as they render here. On the review page (T3) the
+user may reword an accepted suggestion: their wording is used as written (it is theirs, so the
+structure guard does not apply) and honesty-checked again; a flagged change waits until the user
+confirms it is true."""
 
 from __future__ import annotations
 
@@ -81,8 +84,9 @@ class Tailor:
             job = next(iter(self.jobs.get([job_id])), None)
             if job is None:
                 raise TailorError(f"no job {job_id}")
-            if job.state != "scored" and not answers:
-                raise TailorError(f"only a scored job is tailored; this one is {job.state.replace('_', ' ')}")
+            if job.state not in (("tailored", "ready_for_review") if answers else ("scored",)):
+                raise TailorError(f"{'answers are for a job with suggestions' if answers else 'only a scored job is tailored'}; "
+                                  f"this one is {job.state.replace('_', ' ')}")
             before = self.jobs.tailorings([job.id]).get(job.id)
             known = (before.answers if before else []) + [a for a in answers or [] if a["answer"].strip()]
             docs = self._docs()
@@ -143,10 +147,7 @@ class Tailor:
         """The role's suggestions, each checked, with its honesty flags; nothing is applied."""
         private = self._private(docs)
         texts = {name: {p["id"]: p["text"] for p in doc.paragraphs()} for name, doc in docs.items()}
-        cv_words = list(texts["cv"].values()) + [a["answer"] for a in answers]
-        honesty = {"cv": HonestyCheck(cv_words, job.description_text),
-                   "letter": HonestyCheck(cv_words + list(texts.get("letter", {}).values())
-                                          + [job.title, job.company or "", job.location or "", LETTER_WORDS])}
+        honesty = self._honesty(job, texts, answers)
         dates = {pid: d for pid, text in texts.get("letter", {}).items() if (d := dated_like(text, date.today()))}
         suggestions, refused, seen = [], [], set()
         for s in out["suggestions"]:
@@ -173,14 +174,33 @@ class Tailor:
         return Tailoring(job.id, str(folder), suggestions, out["questions"], answers, None, refused, [], out["note"],
                          run_id=run_id)
 
-    def build(self, job_id: int, accepted: list[int]) -> Tailoring:
-        """The CV and the letter made with the suggestions the user accepted, and nothing else."""
+    @staticmethod
+    def _honesty(job: Job, texts: dict[str, dict[str, str]], answers: list[dict]) -> dict[str, HonestyCheck]:
+        """The honesty check for each document: what the CV (and the user's answers) say; a letter may
+        also name the job, its employer and place, and the usual letter words."""
+        cv_words = list(texts["cv"].values()) + [a["answer"] for a in answers]
+        return {"cv": HonestyCheck(cv_words, job.description_text),
+                "letter": HonestyCheck(cv_words + list(texts.get("letter", {}).values())
+                                       + [job.title, job.company or "", job.location or "", LETTER_WORDS])}
+
+    def build(self, job_id: int, accepted: list[int], wording: dict[int, str] | None = None) -> Tailoring:
+        """The CV and the letter made with the suggestions the user accepted, and nothing else;
+        `wording` ({n: text}) is the user's own text for some of them."""
         job = next(iter(self.jobs.get([job_id])), None)
         t = self.jobs.tailorings([job_id]).get(job_id)
         if job is None or t is None or job.state not in ("tailored", "ready_for_review"):
             raise TailorError("this job has no suggestions waiting")
         chosen = [s for s in t.suggestions if s["n"] in set(accepted)]
         docs, folder = self._docs(), Path(t.folder)
+        reworded = {n: text.strip() for n, text in (wording or {}).items()}  # tabs and line breaks as typed
+        if any(not any(c.isalnum() for c in text) for text in reworded.values()):
+            raise TailorError("a reworded change may not be empty")
+        texts = {name: {p["id"]: p["text"] for p in doc.paragraphs()} for name, doc in docs.items()}
+        honesty = self._honesty(job, texts, t.answers)
+        for s in chosen:
+            if s["n"] in reworded and reworded[s["n"]] != s["after"]:
+                s.update(after=reworded[s["n"]], edited=True,
+                         flags=[{"term": f["term"], "kind": f["kind"]} for f in honesty[s["doc"]].flags(s["id"], reworded[s["n"]])])
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         fit = []
         for name, doc in docs.items():
@@ -189,9 +209,22 @@ class Tailor:
                     doc.edit(s["id"], s["after"])
             pages = pdf_pages(self.office.convert(doc.save(folder / f"{name}.docx"), "pdf", folder / f"{name}.pdf"))
             fit += [f"{'CV' if name == 'cv' else 'letter'}: {p}" for p in doc.fit(self._rendered(doc.path), pages)]
-        t.accepted, t.fit = sorted(s["n"] for s in chosen), fit
+        t.accepted, t.fit, t.confirmed = sorted(s["n"] for s in chosen), fit, []  # new files: confirm again
         t.content_hash = hashlib.sha256(b"".join((folder / f"{n}.docx").read_bytes() for n in docs)).hexdigest()
         job.ready_for_review()
+        self.jobs.save_tailoring(job, t)
+        if k := sum(bool(s.get("edited")) for s in chosen):
+            self.jobs.decide(job, "edit", f"{k} change{'s' if k != 1 else ''} in the user's own words")
+        return t
+
+    def confirm(self, job_id: int, ns: list[int]) -> Tailoring:
+        """The flagged changes the user says are true (the rest stay unconfirmed and block approval)."""
+        job = next(iter(self.jobs.get([job_id])), None)
+        t = self.jobs.tailorings([job_id]).get(job_id)
+        if job is None or t is None or job.state != "ready_for_review":
+            raise TailorError("only a job ready for review has changes to confirm")
+        flagged = {s["n"] for s in t.suggestions if s["flags"] and s["n"] in (t.accepted or [])}
+        t.confirmed = sorted(flagged & set(ns))
         return self.jobs.save_tailoring(job, t)
 
     def _rendered(self, original: Path) -> list[str]:

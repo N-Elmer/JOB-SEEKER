@@ -1,0 +1,40 @@
+/* The Review page: the job, what to check, and the CV and letter side by side on a wide window,
+   one under the other on a narrow one. */
+.review { display: grid; gap: 0.8rem; }
+.review p { margin: 0; }
+.review h1 { font-size: 1.2rem; }
+.review h3 { font-size: 0.95rem; margin: 0.6rem 0 0.2rem; }
+.review .panel {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem;
+  min-width: 0;
+}
+.review .columns { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+@media (max-width: 1100px) { .review .columns { grid-template-columns: 1fr; } }
+.review .muted { color: var(--muted); }
+.review .flag { color: var(--warn); }
+.review .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.review ul { margin: 0; padding-left: 1.2rem; }
+.review .description { white-space: pre-wrap; max-height: 70vh; overflow: auto; }
+.review .tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.review .tabs [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.review .suggestion { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+.review .suggestion > div { display: grid; gap: 0.2rem; flex: 1; min-width: 0; }
+.review .suggestion del { color: var(--muted); }
+.review textarea, .review input[type="text"], .review select {
+  font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 0.2rem 0.4rem;
+}
+.review textarea { width: 100%; }
+.review input[type="text"] { flex: 1; min-width: 14rem; }
+.review .questions { display: grid; gap: 0.4rem; }
+.review .questions label { display: grid; gap: 0.2rem; }
+.review iframe { width: 100%; height: 80vh; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.review dl { margin: 0; display: grid; gap: 0.2rem; }
+.review dt { font-weight: 600; }
+.review dd { margin: 0 0 0.3rem; }

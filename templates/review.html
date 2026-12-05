@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Review · Job Seeker{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='CSS/review.css') }}">
+  <script type="module" src="{{ url_for('static', filename='JS/review.js') }}"></script>
+{% endblock %}
+{% block main %}
+<div class="review">
+  <p><a href="/inbox">Back to the Inbox</a></p>
+  <header id="head" aria-live="polite"><p class="muted">Loading…</p></header>
+  <section id="decide" class="panel" aria-label="Your decision"></section>
+  <p class="note" id="note" role="status"></p>
+  <div class="columns">
+    <section class="panel" aria-labelledby="posting-title">
+      <h2 id="posting-title">The job</h2>
+      <div id="posting"></div>
+    </section>
+    <section class="panel" aria-labelledby="check-title">
+      <h2 id="check-title">To check</h2>
+      <div id="check"></div>
+    </section>
+    <section class="panel" aria-labelledby="docs-title">
+      <h2 id="docs-title">Your CV and letter</h2>
+      <div class="tabs" role="group" aria-label="What to show">
+        <button type="button" data-tab="changes" aria-pressed="true">Changes</button>
+        <button type="button" data-tab="cv.pdf" aria-pressed="false">CV</button>
+        <button type="button" data-tab="letter.pdf" aria-pressed="false">Letter</button>
+      </div>
+      <div id="docs"></div>
+    </section>
+  </div>
+  <datalist id="reasons">
+    <option value="Not the work I want">
+    <option value="The location does not suit me">
+    <option value="The pay is too low">
+    <option value="Too senior for me">
+    <option value="Too junior for me">
+    <option value="I do not want to work for this company">
+    <option value="I applied already">
+  </datalist>
+</div>
+{% endblock %}

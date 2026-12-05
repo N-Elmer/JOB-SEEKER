@@ -50,3 +50,29 @@ export function fontNote(missing) {
   return ` Its fonts ${pairs.map(([f, s]) => `${f} (drawn as ${s})`).join(", ")} are not on this computer, so PDFs made`
     + " here look different from your Word file. Install them, or send employers the Word file.";
 }
+
+const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+// A link that opens outside the app (http and https only; anything else stays plain text).
+export function link(text, url) {
+  const a = el("a", text);
+  if (/^https?:\/\//.test(url || "")) Object.assign(a, { href: url, target: "_blank", rel: "noopener noreferrer" });
+  return a;
+}
+
+export function button(text, onClick) {
+  const b = el("button", text);
+  b.type = "button";
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+export function when(stamp) {
+  return stamp ? WHEN.format(new Date(stamp)) : "";
+}
+
+export function list(items, className = "") {
+  const ul = el("ul", "", className);
+  ul.append(...items.map((t) => el("li", t)));
+  return ul;
+}

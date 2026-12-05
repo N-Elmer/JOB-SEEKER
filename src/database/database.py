@@ -12,7 +12,7 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 ADDED = (("job", "company", "TEXT"), ("job", "remote", "INTEGER"), ("job", "prefilter_score", "REAL"),
          ("job", "filter_reason", "TEXT"), ("job", "duplicate_of", "INTEGER REFERENCES job(id)"),
          ("source", "label", "TEXT"), ("tailoring", "fit_json", "TEXT"), ("tailoring", "note", "TEXT"),
-         ("tailoring", "created_at", "TEXT"))
+         ("tailoring", "created_at", "TEXT"), ("job", "snooze_until", "TEXT"))
 
 
 class Database:

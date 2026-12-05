@@ -206,6 +206,51 @@ class TailorApi(unittest.TestCase):
         self.assertEqual(t.suggestions[0]["flags"], [])
         self.assertEqual(t.questions[0]["question"], "Do you still work at Example Corp?")
 
+    def test_review_reword_confirm_snooze_wake_and_reject(self):
+        """T3: the review page's data and decisions."""
+        b = [self.ids[x] for x in BULLETS]
+        self.script({"suggestions": [
+            {"doc": "cv", "id": b[0], "text": "Built REST APIs in Python for invented clients.", "why": "plainer"},
+            {"doc": "cv", "id": b[1], "text": "Ran PostgreSQL databases of 2 TB on Kubernetes.", "why": "the platform"}],
+            "questions": [], "note": ""})
+        self.round()
+        self.assertEqual(self.client.get(f"/review?job={self.job.id}", base_url=URL).status_code, 200)
+        self.assertEqual(self.post("snooze", {"days": 1}).status_code, 409)  # nothing made yet
+        res = self.post("build", {"accept": [0, 1], "wording": [{"n": 0, "text": "Built REST APIs in Go for invented clients."}]})
+        self.assertEqual(res.status_code, 200, res.json)
+        j = self.client.get(f"/api/jobs/{self.job.id}", base_url=URL).json
+        t = j["tailoring"]
+        self.assertEqual((t["suggestions"][0]["edited"], [f["term"] for f in t["suggestions"][0]["flags"]]), (True, ["Go"]))
+        self.assertEqual(t["unconfirmed"], [0, 1])  # the user's own wording is checked too
+        self.assertEqual(t["files"], ["cv.pdf", "cv.docx", "letter.pdf", "letter.docx"])
+        self.assertNotIn("folder", t)
+        self.assertEqual([d["verdict"] for d in j["decisions"]], ["edit"])
+        cv = [p["text"] for p in CvDocument(Path(self.saved().folder) / "cv.docx").paragraphs()]
+        self.assertEqual(cv[3], "Built REST APIs in Go for invented clients.")
+        self.assertEqual(self.post("confirm", {"confirm": [1, 5]}).json, {"confirmed": [1], "unconfirmed": [0]})
+        self.assertEqual(self.post("build", {"accept": [0, 1], "wording": [{"n": 0, "text": " \t "}]}).status_code, 409)
+
+        self.assertEqual(self.post("snooze", {"days": 99}).status_code, 400)
+        res = self.post("snooze", {"days": 3})
+        self.assertEqual((res.status_code, res.json["state"]), (200, "snoozed"))
+        told = []
+        self.seeker.scheduler.notify = lambda title, body: told.append(title)
+        self.seeker.scheduler.wake()
+        self.assertEqual((self.state(), told), ("snoozed", []))  # not yet
+        job = self.seeker.jobs.get([self.job.id])[0]
+        job.snooze_until = "2000-01-01T00:00:00+00:00"
+        self.seeker.jobs.save([job])
+        self.seeker.scheduler.wake()
+        self.assertEqual((self.state(), told), ("ready_for_review", ["1 snoozed job is back for review"]))
+
+        self.assertEqual(self.post("reject", {"reason": "The pay is too low"}).json, {"state": "rejected"})
+        self.assertEqual(self.post("reject", {"reason": ""}).status_code, 409)
+        self.assertEqual(self.post("answers", {"answers": [{"question": "Q?", "answer": "A."}]}).status_code, 409)
+        decisions = self.client.get(f"/api/jobs/{self.job.id}", base_url=URL).json["decisions"]
+        self.assertEqual([(d["verdict"], d["reason"]) for d in decisions],
+                         [("edit", "1 change in the user's own words"), ("snooze", "3 days"), ("reject", "The pay is too low")])
+        self.assertEqual(self.client.get("/api/jobs/999", base_url=URL).status_code, 404)
+
     def test_a_failed_run_leaves_the_job_scored(self):
         self.script()
         self.assertTrue(self.round()["error"])

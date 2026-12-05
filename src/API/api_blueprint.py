@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import queue
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -47,7 +48,12 @@ def _obj(props: dict, optional: tuple = ()) -> dict:
 
 ANSWERS = _obj({"answers": {"type": "array", "minItems": 1, "maxItems": 5, "items": _obj(
     {"question": TEXT(300), "answer": TEXT(2000)})}})
-CHOICE = _obj({"accept": {"type": "array", "maxItems": 60, "items": {"type": "integer", "minimum": 0}}})
+N = {"type": "integer", "minimum": 0}
+CHOICE = _obj({"accept": {"type": "array", "maxItems": 60, "items": N},
+               "wording": {"type": "array", "maxItems": 60, "items": _obj({"n": N, "text": TEXT(2000)})}}, ("wording",))
+CONFIRM = _obj({"confirm": {"type": "array", "maxItems": 60, "items": N}})
+REJECT = _obj({"reason": TEXT(500)})
+SNOOZE = _obj({"days": {"type": "integer", "minimum": 1, "maximum": 30}})
 REPLIES = _obj({"replies": {"type": "array", "maxItems": 10, "items": _obj(
     {"key": TEXT(60), "question": TEXT(300), "answer": TEXT(2000)})}})
 PROFILE = _obj({
@@ -99,6 +105,10 @@ class ApiBlueprint:
         bp.post("/jobs/<int:job_id>/tailor")(self.tailor_job)
         bp.post("/jobs/<int:job_id>/answers")(self.answer_tailor)
         bp.post("/jobs/<int:job_id>/build")(self.build_tailored)
+        bp.get("/jobs/<int:job_id>")(self.job_detail)
+        bp.post("/jobs/<int:job_id>/confirm")(self.confirm_changes)
+        bp.post("/jobs/<int:job_id>/reject")(self.reject_job)
+        bp.post("/jobs/<int:job_id>/snooze")(self.snooze_job)
         bp.get("/jobs/<int:job_id>/files/<name>")(self.job_file)
         bp.get("/search")(self.search_state)
         bp.post("/search")(self.search)
@@ -304,10 +314,58 @@ class ApiBlueprint:
     def build_tailored(self, job_id: int):
         """Make the CV and letter with the suggestions the user accepted, and only those."""
         try:
-            t = self.tailor.build(job_id, self._valid(CHOICE)["accept"])
+            body = self._valid(CHOICE)
+            t = self.tailor.build(job_id, body["accept"], {w["n"]: w["text"] for w in body.get("wording", [])})
         except TailorError as e:
             abort(409, str(e))
         return jsonify(accepted=t.accepted, fit=t.fit)
+
+    def job_detail(self, job_id: int):
+        """One job for the review page (T3): the posting, its match, its latest tailoring with the
+        flagged changes still to confirm, its source's credit and the user's decisions on it."""
+        job = self._job(job_id)
+        t = self.jobs.tailorings([job_id]).get(job_id)
+        source = next((r for r in self.sources.all() if r["id"] == job.source_id), None)
+        return jsonify(dict(asdict(job), match=asdict(m) if (m := self.jobs.matches([job_id]).get(job_id)) else None,
+                            tailoring=dict({k: v for k, v in asdict(t).items() if k != "folder"},
+                                           unconfirmed=t.unconfirmed(),
+                                           files=[n for n in FILES if (Path(t.folder) / n).exists()]) if t else None,
+                            source={k: source[k] for k in ("name", "label", "attribution", "terms_url")} if source else None,
+                            decisions=self.jobs.decisions(job_id), tailor=self.tailor.state()))
+
+    def confirm_changes(self, job_id: int):
+        """The flagged changes the user confirms are true; each one left unconfirmed blocks approval."""
+        try:
+            t = self.tailor.confirm(job_id, self._valid(CONFIRM)["confirm"])
+        except TailorError as e:
+            abort(409, str(e))
+        return jsonify(confirmed=t.confirmed, unconfirmed=t.unconfirmed())
+
+    def reject_job(self, job_id: int):
+        """Not for the user; the reason is kept for learning (T6)."""
+        job, reason = self._job(job_id), self._valid(REJECT)["reason"].strip()
+        try:
+            job.reject()
+        except ValueError as e:
+            abort(409, str(e))
+        self.jobs.decide(job, "reject", reason or None)
+        return jsonify(state=job.state)
+
+    def snooze_job(self, job_id: int):
+        """Back for review after some days (the scheduler wakes it and says so)."""
+        job, days = self._job(job_id), self._valid(SNOOZE)["days"]
+        try:
+            job.snooze((datetime.now(timezone.utc) + timedelta(days=days)).isoformat(timespec="seconds"))
+        except ValueError as e:
+            abort(409, str(e))
+        self.jobs.decide(job, "snooze", f"{days} days")
+        return jsonify(state=job.state, until=job.snooze_until)
+
+    def _job(self, job_id: int):
+        job = next(iter(self.jobs.get([job_id])), None)
+        if job is None:
+            abort(404)
+        return job
 
     def job_file(self, job_id: int, name: str):
         """The tailored CV or letter, as PDF (shown) or Word (downloaded)."""

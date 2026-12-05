@@ -123,4 +123,7 @@ changes, the AI asks when in doubt, letters from the user's own sample letter, t
 app in the sample's format. Checked live on both CLIs and on the user's own CV and letter (counts
 only). Private details in Settings: each replaced by a placeholder before any task goes to the
 online AI and put back in its answer, checked live on both CLIs. 102 tests (14 live). Next: T3
-(review page).
+(review page). T3 done: the Review page (the job, what to check, the changes with the user's own
+wording, the PDFs, the answers a form may use), confirmations of flagged changes, Reject with a
+reason, Snooze with the scheduler waking it, every decision stored. 103 tests (14 live). Next: T4
+(approval tokens).

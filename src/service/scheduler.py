@@ -19,6 +19,7 @@ from typing import Callable
 
 from src.agent.harness.harness import Harness, Held
 from src.agent.tools.sources.job_source import JobSource
+from src.database.job_repository import JobRepository
 from src.database.profile_repository import ProfileRepository
 from src.database.settings_repository import SettingsRepository
 from src.database.source_repository import SourceRepository
@@ -43,11 +44,12 @@ def _ago(stamp: str | None) -> timedelta:
 
 class Scheduler:
     def __init__(self, sources: dict[str, JobSource], register: SourceRepository, watchlist: Watchlist,
-                 intake: JobIntake, matcher: Matcher, tailor: Tailor, harness: Harness, profiles: ProfileRepository,
+                 intake: JobIntake, jobs: JobRepository, matcher: Matcher, tailor: Tailor, harness: Harness,
+                 profiles: ProfileRepository,
                  settings: SettingsRepository, notify: Callable[[str, str], None] = lambda title, body: None,
                  on_change: Callable[[], None] = lambda: None):
         """`notify(title, body)` tells the user (desktop); `on_change` hears a round start and end (the tray's label)."""
-        self.sources, self.register, self.watchlist, self.intake = sources, register, watchlist, intake
+        self.sources, self.register, self.watchlist, self.intake, self.jobs = sources, register, watchlist, intake, jobs
         self.matcher, self.tailor, self.harness, self.profiles, self.settings = matcher, tailor, harness, profiles, settings
         self.notify, self.on_change = notify, on_change
         self.status: dict = {"running": False, "started": None, "finished": None, "background": None,
@@ -77,10 +79,21 @@ class Scheduler:
 
     def _loop(self) -> None:
         while True:
+            self.wake()
             if self.due() and not self.harness.held(budget=False) and self._lock.acquire(blocking=False):
                 self._round(background=True)
             if self._stop.wait(EVERY):
                 return
+
+    def wake(self) -> None:
+        """Snoozed jobs whose time has come are back for review (T3), with a notification."""
+        jobs = self.jobs.snoozed_until(now())
+        for job in jobs:
+            job.wake()
+        if jobs:
+            self.jobs.save(jobs)
+            self.notify(f"{len(jobs)} snoozed job{'s are' if len(jobs) != 1 else ' is'} back for review",
+                        "Open the Inbox to review them.")
 
     def search_now(self) -> bool:
         """A round the user asked for, in a thread; False when one is running already."""

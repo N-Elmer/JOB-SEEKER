@@ -997,8 +997,25 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       questions, the answers came back with the real names, the run logs never held them.
       An "Add my details from my profile" button fills the list with the profile's name, email,
       phone and links (new ones only, any case); nothing is kept until the user saves.
-- [ ] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will
+- [x] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will
       need; Approve / Edit / Reject (with reason) / Snooze.
+      Done 2026-12-05. The Review page (`/review?job=<id>`, `ReviewController`, review.js) is the
+      one place for decisions on a job; the Inbox's cards link to it and say what waits there.
+      Left: the posting and its original link. Middle, To check: why it matches, the gaps, the
+      warnings, the changes that say something the CV does not (each with a "true" tick, saved
+      with Save what is true: `Tailor.confirm`; `Tailoring.unconfirmed()` lists what still blocks
+      approval), fit problems, and the answers a form may use (approved ones, and how many wait on
+      the Profile page). Right: Changes (the agent's questions; every suggestion with its tick and
+      its wording in a text box the user may change; Make them again), and the CV and letter
+      PDFs (inline, with Open and the Word download). Edit is rewording or reticking: the user's
+      own wording is used as typed (the structure guard is for the AI), honesty-checked again, and
+      kept as an "edit" decision; new files void every confirmation. Reject takes a reason (a
+      list of common ones, or free text) from a scored, tailored, ready or snoozed job. Snooze (a
+      day to 2 weeks) from ready for review; the scheduler wakes it when its day comes, with a
+      desktop notification. Each decision is stored (`JobRepository.decide`, the decision table)
+      for T6. The Inbox has Snoozed and Rejected tabs. Approve arrives with T4 (approval tokens).
+      Checked through the API on invented data (reword, confirm, snooze, wake, reject, 409s for
+      wrong states); the page served on the user's scratch job.
 - [ ] T4 Approval tokens.
 - [ ] T5 Telegram bot: pairing, notifications, inline buttons, replies to agent questions;
       email notifications (SMTP app password in the keyring).
