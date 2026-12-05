@@ -13,6 +13,7 @@ class Paths:
         self.data = Path(data) if data else ROOT / "data"
         self.db = self.data / "job-seeker.db"
         self.profile = self.data / "profile"
+        self.letter_sample = self.profile / "letter-sample.docx"  # the user's own cover letter, the letters' template (T2)
         self.applications = self.data / "applications"
         self.tailoring = self.data / "tailoring"  # <job id>/: the tailored CV and the letter (T2)
         self.chrome_profile = self.data / "chrome-profile"

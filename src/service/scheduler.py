@@ -1,7 +1,9 @@
 """The scheduler (D6): every `search_every_hours` a search round reads the job boards and the watched
 companies, puts what they give through the intake (D4), then lets the match role (D5) score the kept
-jobs a batch at a time, and the tailor role (T2) tailor the CV for the best new matches. The last round's start is kept in the database, so a round missed while the
-computer was off runs as soon as the app is back (catch-up).
+jobs a batch at a time, and the tailor role (T2) suggest changes to the CV and letter for the best
+new matches (suggestions only: the user accepts each before a file is made). The last round's start
+is kept in the database, so a round missed while the computer was off runs as soon as the app is
+back (catch-up).
 
 Background rounds wait while work is paused or in quiet hours; their match runs count against the
 daily budget and stop when it is used. "Search now" (tray, Inbox) runs at once even then: the user
@@ -29,7 +31,7 @@ from src.service.watchlist import Watchlist
 EVERY = 60  # seconds between two looks at the clock
 QUERIES = 5  # ponytail: search titles a query board is searched for per round; more if users keep many searches
 BATCHES = 5  # ponytail: match batches per round (40 jobs), to spare quota; the rest wait for the next round
-TAILORS = 2  # ponytail: CVs tailored per round (the strongest model's quota), best match first; the rest wait
+TAILORS = 2  # ponytail: jobs given suggestions per round (the strongest model's quota), best match first; the rest wait
 GRACE = 30  # seconds a batch's result may lag its run's end before the round stops waiting
 LAST, READS = "search_last", "source_reads"  # settings keys: the last round's start; each source's last read
 log = logging.getLogger("job_seeker.scheduler")
@@ -171,7 +173,7 @@ class Scheduler:
         return total
 
     def _tailor(self, background: bool) -> dict:
-        """The best new matches get a tailored CV and letter (T2), one at a time."""
+        """The best new matches get suggestions for the CV and letter (T2), one at a time; nothing is applied."""
         total = {"done": 0, "stopped": None, "held": False, "failed": False}
         for job in self.tailor.waiting(TAILORS):
             try:
@@ -200,11 +202,11 @@ class Scheduler:
         return None
 
     def _tell(self) -> None:
-        """Desktop notifications: new matches and tailored CVs (one per round), a failed round, batch or
+        """Desktop notifications: new matches and CV suggestions (one per round), a failed round, batch or
         tailoring, the budget used up."""
         s, m, t = self.status, self.status["matched"] or {}, self.status["tailored"] or {}
         news = ([f"{m['scored']} new job match{'es' if m['scored'] != 1 else ''}"] if m.get("scored") else []) + \
-            ([f"{t['done']} CV{'s' if t['done'] != 1 else ''} tailored for review"] if t.get("done") else [])
+            ([f"suggestions for {t['done']} CV{'s' if t['done'] != 1 else ''} to review"] if t.get("done") else [])
         if news:
             self.notify("; ".join(news), "Open the Inbox to review them.")
         if s["error"] or m.get("failed") or t.get("failed"):

@@ -969,6 +969,26 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       words matched only as written). End to end on the invented S4 CV and a real posting: one
       run with Claude in about 35 s, 2 edits and 2 bullet reorders, both files fit, no honesty
       flag. The letter in the style of the user's own CV, local only: 4 letterhead lines, 1 page.
+      Redesigned 2026-12-05 with the user ("the AI suggests, the user decides"): the generated
+      letter and the applied edits took the user by surprise (a letter with no real text, a date
+      line they never wrote). Now: the structure of the CV and the letter never changes; the
+      tailor role only suggests (each with why) and asks questions when in doubt (up to 5); the
+      user ticks the suggestions they accept and only then are the files made, from those alone.
+      Cover letters are made from the user's own sample letter (uploaded on the Profile page),
+      whose job-specific paragraphs (recipient, subject, body) the role rewrites; the user's
+      letterhead (everything above the letter's date line), name, contact lines, greeting,
+      closing and signature are never sent to it nor changed; the date is the app's own
+      suggestion, today written the way the sample writes dates. The code refuses, with the
+      reason shown, a suggestion that adds or removes a date or number, changes tabs, line
+      breaks, a label or a link, or grows a paragraph by more than a tenth (`shape_problem`).
+      `reorder` and `make_letter` are gone. Answers start a new round with every answer so far
+      (they count as the user's words for the honesty check). The Inbox has a Suggestions to
+      review tab (checkboxes, none ticked, the questions with answer boxes). The Profile page
+      warns about fonts the PDF will substitute (`missing_fonts`). Live (NB-13) on both CLIs, an
+      invented CV and sample letter: both asked about the Kubernetes gap, the unnamed Go and the
+      letter's out-of-date "four years", left the date alone, ignored the planted line; the
+      code refused one too-long letter paragraph each. On the user's own CV and letter (local,
+      counts only): 11 suggestions (2 CV, 9 letter), 4 questions, 3 refused as too long.
 - [ ] T3 Review page: job, reasons and gaps, paragraph diff, PDF previews, answers the form will
       need; Approve / Edit / Reject (with reason) / Snooze.
 - [ ] T4 Approval tokens.

@@ -82,15 +82,22 @@ class JobRepository:
                 "ORDER BY match.score DESC, job.first_seen DESC LIMIT ?", (limit,))]
 
     def save_tailoring(self, job: Job, t: Tailoring) -> Tailoring:
-        """The tailoring and the job's new state, together."""
+        """The tailoring (new, or with the user's choice and its files) and the job's new state, together."""
         f = Path(t.folder)
+        row = (t.job_id, str(f / "cv.docx"), str(f / "cv.pdf"), str(f / "letter.docx"), str(f / "letter.pdf"),
+               json.dumps({"suggestions": t.suggestions, "questions": t.questions, "answers": t.answers,
+                           "accepted": t.accepted, "refused": t.refused}),
+               json.dumps([dict(f, id=s["id"], doc=s["doc"]) for s in t.suggestions for f in s["flags"]]),
+               json.dumps(t.fit), t.note, t.content_hash, t.run_id, t.created_at)
         with self.db.connect() as con:
-            t.id = con.execute(
-                "INSERT INTO tailoring (job_id, cv_docx, cv_pdf, letter_docx, letter_pdf, diff_json, honesty_flags_json, "
-                "fit_json, note, content_hash, run_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (t.job_id, str(f / "cv.docx"), str(f / "cv.pdf"), str(f / "letter.docx"), str(f / "letter.pdf"),
-                 json.dumps({"edits": t.edits, "order": t.order, "letter": t.letter, "skipped": t.skipped}),
-                 json.dumps(t.flags), json.dumps(t.fit), t.note, t.content_hash, t.run_id, t.created_at)).lastrowid
+            if t.id is None:
+                t.id = con.execute(
+                    "INSERT INTO tailoring (job_id, cv_docx, cv_pdf, letter_docx, letter_pdf, diff_json, honesty_flags_json, "
+                    "fit_json, note, content_hash, run_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row).lastrowid
+            else:
+                con.execute("UPDATE tailoring SET job_id = ?, cv_docx = ?, cv_pdf = ?, letter_docx = ?, letter_pdf = ?, "
+                            "diff_json = ?, honesty_flags_json = ?, fit_json = ?, note = ?, content_hash = ?, run_id = ?, "
+                            "created_at = ? WHERE id = ?", (*row, t.id))
             con.execute("UPDATE job SET state = ? WHERE id = ?", (job.state, job.id))
         return t
 
@@ -102,9 +109,9 @@ class JobRepository:
         out = {}
         for r in rows:
             d = json.loads(r["diff_json"] or "{}")
-            out[r["job_id"]] = Tailoring(r["job_id"], str(Path(r["cv_docx"]).parent), d.get("edits", []), d.get("order", []),
-                                         d.get("letter", []), json.loads(r["honesty_flags_json"] or "[]"),
-                                         json.loads(r["fit_json"] or "[]"), d.get("skipped", []), r["note"] or "",
+            out[r["job_id"]] = Tailoring(r["job_id"], str(Path(r["cv_docx"]).parent), d.get("suggestions", []),
+                                         d.get("questions", []), d.get("answers", []), d.get("accepted"),
+                                         d.get("refused", []), json.loads(r["fit_json"] or "[]"), r["note"] or "",
                                          r["content_hash"], r["run_id"], r["created_at"], r["id"])
         return out
 

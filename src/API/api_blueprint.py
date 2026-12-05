@@ -18,6 +18,8 @@ from src.agent.LLM.ollama_client import OllamaClient
 from src.database.job_repository import JobRepository
 from src.database.source_repository import SourceRepository
 from src.agent.LLM.engine_catalog import KEY as ENGINES_KEY, NoEngine
+from src.agent.tools.office import missing_fonts
+from src.model.cv_document import CvDocument
 from src.model.preferences import PREFERENCES, SCHEMA
 from src.model.profile import SENSITIVE
 from src.service.autostart import Autostart
@@ -43,6 +45,9 @@ def _obj(props: dict, optional: tuple = ()) -> dict:
             "additionalProperties": False}
 
 
+ANSWERS = _obj({"answers": {"type": "array", "minItems": 1, "maxItems": 5, "items": _obj(
+    {"question": TEXT(300), "answer": TEXT(2000)})}})
+CHOICE = _obj({"accept": {"type": "array", "maxItems": 60, "items": {"type": "integer", "minimum": 0}}})
 REPLIES = _obj({"replies": {"type": "array", "maxItems": 10, "items": _obj(
     {"key": TEXT(60), "question": TEXT(300), "answer": TEXT(2000)})}})
 PROFILE = _obj({
@@ -81,6 +86,7 @@ class ApiBlueprint:
         bp.get("/profile")(self.profile)
         bp.post("/profile")(self.save_profile)
         bp.post("/profile/cv")(self.upload_cv)
+        bp.post("/profile/letter")(self.upload_letter)
         bp.post("/profile/ask")(self.ask)
         bp.get("/companies")(self.companies)
         bp.post("/companies")(self.add_company)
@@ -91,6 +97,8 @@ class ApiBlueprint:
         bp.get("/jobs")(self.job_list)
         bp.post("/jobs/match")(self.match)
         bp.post("/jobs/<int:job_id>/tailor")(self.tailor_job)
+        bp.post("/jobs/<int:job_id>/answers")(self.answer_tailor)
+        bp.post("/jobs/<int:job_id>/build")(self.build_tailored)
         bp.get("/jobs/<int:job_id>/files/<name>")(self.job_file)
         bp.get("/search")(self.search_state)
         bp.post("/search")(self.search)
@@ -186,9 +194,12 @@ class ApiBlueprint:
         return jsonify(saved=True)
 
     def profile(self):
-        cv = self.onboarding.profiles.cv()
+        cv, letter = self.onboarding.profiles.cv(), self.onboarding.paths.letter_sample
         p = self.onboarding.profiles
-        return jsonify(cv={"uploaded": bool(cv["docx"]), "from_pdf": bool(cv["pdf"]), "paragraphs": len(cv["paragraphs"])},
+        fonts = lambda f: missing_fonts(CvDocument(f).fonts()) if f and Path(f).exists() else {}  # noqa: E731
+        return jsonify(cv={"uploaded": bool(cv["docx"]), "from_pdf": bool(cv["pdf"]), "paragraphs": len(cv["paragraphs"]),
+                           "missing_fonts": fonts(cv["docx"])},
+                       letter={"uploaded": letter.exists(), "missing_fonts": fonts(letter)},
                        profile=asdict(p.profile()), searches=[asdict(s) for s in p.searches()],
                        answers=[dict(asdict(a), usable=a.usable) for a in p.answers()],
                        onboarding={**(s := self.onboarding.state()), "live": s["run"] in self.harness.active()},
@@ -200,6 +211,15 @@ class ApiBlueprint:
             abort(400, "send the CV as the form field cv")
         try:
             return jsonify(self.onboarding.upload(file.filename, file.read()))
+        except OnboardingError as e:
+            abort(400, str(e))
+
+    def upload_letter(self):
+        file = request.files.get("letter")
+        if file is None:
+            abort(400, "send the letter as the form field letter")
+        try:
+            return jsonify(self.onboarding.upload_letter(file.filename, file.read()))
         except OnboardingError as e:
             abort(400, str(e))
 
@@ -268,16 +288,31 @@ class ApiBlueprint:
                                   tailoring=tailored.get(j.id), source=sources.get(j.source_id)) for j in jobs])
 
     def tailor_job(self, job_id: int):
-        """Tailor the CV and write a letter for a scored job (T2)."""
+        """Suggestions and questions for a scored job (T2); nothing is changed until the user chooses."""
         try:
             return jsonify(run=self.tailor.start(job_id)), 202
         except (TailorError, NoEngine) as e:
             abort(409, str(e))
 
+    def answer_tailor(self, job_id: int):
+        """The user's answers to the tailor role's questions: a new round of suggestions."""
+        try:
+            return jsonify(run=self.tailor.start(job_id, answers=self._valid(ANSWERS)["answers"])), 202
+        except (TailorError, NoEngine) as e:
+            abort(409, str(e))
+
+    def build_tailored(self, job_id: int):
+        """Make the CV and letter with the suggestions the user accepted, and only those."""
+        try:
+            t = self.tailor.build(job_id, self._valid(CHOICE)["accept"])
+        except TailorError as e:
+            abort(409, str(e))
+        return jsonify(accepted=t.accepted, fit=t.fit)
+
     def job_file(self, job_id: int, name: str):
         """The tailored CV or letter, as PDF (shown) or Word (downloaded)."""
         t = self.jobs.tailorings([job_id]).get(job_id)
-        if t is None or name not in FILES:
+        if t is None or name not in FILES or not (Path(t.folder) / name).exists():
             abort(404)
         return send_file(Path(t.folder) / name, as_attachment=name.endswith(".docx"))
 

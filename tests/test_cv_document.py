@@ -1,6 +1,7 @@
-"""T1: the CV in Word format (read, edit with formatting kept, reorder, tracked changes, text boxes,
-save as a copy), the fit check, the honesty check, and rendering with LibreOffice, on an invented CV.
-JOBSEEKER_CV=<a .docx made by hand in Word> runs the same on it, locally, printing counts only."""
+"""T1: the CV in Word format (read, edit with formatting kept, tracked changes, text boxes, save as
+a copy), the structure guard, the fit check, the honesty check, and rendering with LibreOffice, on
+an invented CV. JOBSEEKER_CV=<a .docx made by hand in Word> (and JOBSEEKER_LETTER=<a cover letter>)
+runs the same on it, locally, printing counts only."""
 
 import io
 import os
@@ -8,6 +9,7 @@ import shutil
 import tempfile
 import time
 import unittest
+from datetime import date
 from pathlib import Path
 
 from docx import Document
@@ -16,9 +18,8 @@ from docx.shared import Pt
 from lxml import etree
 
 from src.agent.tools.office import LibreOffice, pdf_pages
-from src.model.cv_document import CvDocument, _text_runs
+from src.model.cv_document import CvDocument, _text_runs, dated_like, shape_problem
 from src.model.honesty_check import HonestyCheck, _key
-from src.model.profile import EMAIL, Profile
 
 NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
       'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"')
@@ -96,14 +97,12 @@ class CvDocumentTest(unittest.TestCase):
         cv.edit(skills, "Skills: Python, PostgreSQL and Flask")
         cv.edit(title, "Backend developer (APIs), Example Corp\t2021 to 2024")
         cv.edit(ids["Open to remote work"], "Open to remote or hybrid work")
-        order = [ids[b] for b in BULLETS]
-        cv.reorder([order[2], order[0], order[1]])
         out = cv.save(Path(self.tmp.name) / "tailored.docx")
 
         again = CvDocument(out)
         texts = [p["text"] for p in again.paragraphs()]
         self.assertIn("Skills: Python, PostgreSQL and Flask", texts)
-        self.assertEqual(texts[3:6], [BULLETS[2], BULLETS[0], BULLETS[1]])
+        self.assertEqual(texts[3:6], BULLETS)  # nothing moves
         self.assertEqual((formats(again, skills, "Skills:"), formats(again, skills, "Flask")), (label, value))
         self.assertEqual(formats(again, title, "2021 to 2024"), dates)  # italic, small, after the tab
         self.assertEqual(formats(again, title, "(APIs)"), formats(again, title, "Backend"))  # bold like its neighbour
@@ -118,9 +117,7 @@ class CvDocumentTest(unittest.TestCase):
     def test_refuses(self):
         cv = CvDocument(self.master)
         ids = self.ids(cv)
-        for bad in (lambda: cv.edit("b99", "x"), lambda: cv.edit(ids[BULLETS[0]], " - "),
-                    lambda: cv.reorder([ids[BULLETS[0]], ids["Languages: English, German"]]),
-                    lambda: cv.reorder([ids[BULLETS[0]], ids[BULLETS[0]]]), lambda: cv.save(self.master)):
+        for bad in (lambda: cv.edit("b99", "x"), lambda: cv.edit(ids[BULLETS[0]], " - "), lambda: cv.save(self.master)):
             with self.assertRaises(ValueError):
                 bad()
 
@@ -135,6 +132,47 @@ class CvDocumentTest(unittest.TestCase):
                                                  '"Ran PostgreSQL databases of 2 TB." moved from page 1 to page 2',
                                                  '"Mentored two junior developers." moved from page 1 to page 2',
                                                  '"Languages: English, German" moved from page 2 to page 3'])
+
+
+    def test_links_and_fonts(self):
+        d = Document()
+        p = d.add_paragraph("Code: ")
+        p._p.append(parse_xml(f'<w:hyperlink {NS}><w:r><w:t>example.com/you</w:t></w:r></w:hyperlink>'))
+        d.add_paragraph("Plain").runs[0].font.name = "Example Sans"
+        d.save(Path(self.tmp.name) / "links.docx")
+        cv = CvDocument(Path(self.tmp.name) / "links.docx")
+        self.assertEqual([cv.links(x["id"]) for x in cv.paragraphs()], [["example.com/you"], []])
+        self.assertIn("Example Sans", cv.fonts())
+
+
+class StructureTest(unittest.TestCase):
+    """Only details change (decided with the user 2026-12-05): no date or number added or removed,
+    tabs, line breaks, labels and links kept, no much longer paragraph."""
+
+    def test_shape_problem(self):
+        link = lambda old: ["example.com/you"] if "example.com" in old else []  # noqa: E731
+        for old, new in [("Built REST APIs in Python.", "Designed and built REST APIs in Python."),
+                         ("Backend developer, Example Corp\t2021 to 2024", "Backend engineer, Example Corp\t2021 to 2024"),
+                         ("Skills: Python, Flask", "Skills: Flask, Python"),
+                         ("My code is at example.com/you.", "You can read my code at example.com/you.")]:
+            self.assertIsNone(shape_problem(old, new, link(old)), new)
+        for (old, new), why in {("Built REST APIs.", "Built REST APIs since 2019."): "date or number",
+                                ("Ran 2 TB of data.", "Ran large databases."): "date or number",
+                                ("Backend developer\t2021 to 2024", "Backend developer 2021 to 2024"): "tabs",
+                                ("Example Corp\nExample City", "Example Corp, Example City"): "line breaks",
+                                ("Skills: Python, Flask", "Tools: Python, Flask"): "label",
+                                ("My code is at example.com/you.", "My code is on request."): "link",
+                                ("Built APIs.", "Built APIs. " * 4): "longer"}.items():
+            self.assertIn(why, shape_problem(old, new, link(old)) or "", new)
+
+    def test_dated_like(self):
+        day = date(2026, 12, 5)
+        self.assertEqual(dated_like("25/08/2024", day), "05/12/2026")
+        self.assertEqual(dated_like("2024-08-25", day), "2026-12-05")
+        self.assertEqual(dated_like("25 August 2024.", day), "5 December 2026.")
+        self.assertEqual(dated_like("August 25, 2024", day), "December 5, 2026")
+        self.assertIsNone(dated_like("Example City, 25 August 2024", day))  # only a line that is a date
+        self.assertIsNone(dated_like("Dear Hiring Team,", day))
 
 
 class HonestyTest(unittest.TestCase):
@@ -201,8 +239,8 @@ class RenderTest(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("JOBSEEKER_CV"), "JOBSEEKER_CV=<your .docx> checks a CV made by hand in Word")
 class OwnCv(unittest.TestCase):
-    """Local only, on the user's own CV: read, one edit, save a copy, render both, fit. Prints counts
-    and timings, never the CV's text; the copies are left in data/cv-check/ to compare by eye."""
+    """Local only, on the user's own CV (and letter): read, one edit, save a copy, render both, fit.
+    Prints counts and timings, never the text; the copies are left in data/cv-check/ to compare by eye."""
 
     def test_own_cv(self):
         src = Path(os.environ["JOBSEEKER_CV"]).expanduser()
@@ -229,18 +267,17 @@ class OwnCv(unittest.TestCase):
         print(f"pages {len(a)} and {len(b)}; fit problems: {len(problems)}; rendered in {time.monotonic() - t0:.1f} s; "
               f"compare {out}/original.pdf and edited.pdf")
         self.assertLessEqual(len(b), len(a))
-        # T2: a letter in the CV's style; the name is the CV's first line, as a rule (never printed)
-        email = next((m.group() for p in paras if (m := EMAIL.search(p["text"]))), None)
-        me = Profile(paras[0]["text"], email)
-        letter = CvDocument(src)
-        letter.make_letter(["5 December 2026", "", "Dear Hiring Team,", "", "Invented letter text. " * 25, "",
-                            "Invented closing line.", "", "Kind regards,", paras[0]["text"]], me.personal)
-        pages = pdf_pages(office.convert(letter.save(out / "letter.docx"), "pdf", out / "letter.pdf"))
-        lines = letter.paragraphs()
-        print(f"letter: {len(lines) - 7} letterhead lines kept, {len(pages)} page; compare {out}/letter.pdf")
-        self.assertEqual(len(pages), 1)
-        self.assertTrue(me.personal(lines[0]["text"]))
-
+        letter = os.environ.get("JOBSEEKER_LETTER")
+        if not letter:
+            return
+        lt = CvDocument(Path(letter).expanduser())
+        lines = lt.paragraphs()
+        dates = [p["id"] for p in lines if dated_like(p["text"], date.today())]
+        links = sum(len(lt.links(p["id"])) for p in lines)
+        shutil.copyfile(Path(letter).expanduser(), out / "letter.docx")
+        pages = pdf_pages(office.convert(out / "letter.docx", "pdf", out / "letter.pdf"))
+        print(f"letter: {len(lines)} paragraphs, date line {dates}, {links} links, {len(pages)} page(s)")
+        self.assertEqual(len(dates), 1, "the letter has one line that is only a date")
 
 if __name__ == "__main__":
     unittest.main()

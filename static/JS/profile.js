@@ -1,5 +1,5 @@
 // The Profile page: upload the CV, answer the profile agent's questions, check the draft and save.
-import { ApiClient, el } from "./common.js";
+import { ApiClient, el, fontNote } from "./common.js";
 
 const list = (text) => text.split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -12,6 +12,7 @@ class ProfilePage {
                 ask: $("ask"), draftState: $("draft-state"), useDraft: $("use-draft"), searches: $("searches"),
                 answers: $("answers"), profile: $("profile-form") };
     $("cv-form").addEventListener("submit", (e) => this.upload(e));
+    $("letter-form").addEventListener("submit", (e) => this.uploadLetter(e));
     $("ask-form").addEventListener("submit", (e) => this.ask(e));
     this.ui.profile.addEventListener("submit", (e) => this.save(e));
     this.ui.useDraft.addEventListener("click", () => this.fill(this.fromDraft()));
@@ -39,6 +40,10 @@ class ProfilePage {
     this.ui.cvState.textContent = cv.uploaded
       ? `Your CV is here: ${cv.paragraphs} paragraphs${cv.from_pdf ? ", turned from PDF into Word" : ""}. Upload again to replace it.`
       : "No CV yet.";
+    this.ui.cvState.textContent += fontNote(cv.missing_fonts);
+    document.getElementById("letter-state").textContent = (this.data.letter.uploaded
+      ? "Your cover letter is here. Upload again to replace it." : "No cover letter yet: without one, no letters are made.")
+      + fontNote(this.data.letter.missing_fonts);
     this.showRound(ob, cv.uploaded);
     const saved = this.data.searches.length > 0 || this.data.answers.length > 0;
     if (fillForm || this.ui.searches.querySelectorAll(".row").length === 0) {
@@ -77,6 +82,19 @@ class ProfilePage {
     try {
       const r = await this.api.upload("/api/profile/cv", "cv", file);
       this.note(`Read ${r.paragraphs} paragraphs${r.from_pdf ? " (from PDF: its layout may shift)" : ""}.`);
+      event.target.reset();
+      this.load();
+    } catch (err) {
+      this.note(`Not uploaded: ${err.message}`);
+    }
+  }
+
+  async uploadLetter(event) {
+    event.preventDefault();
+    this.note("Reading your cover letter…");
+    try {
+      const r = await this.api.upload("/api/profile/letter", "letter", event.target.elements.letter.files[0]);
+      this.note(`Read ${r.paragraphs} paragraphs of your cover letter.`);
       event.target.reset();
       this.load();
     } catch (err) {

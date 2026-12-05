@@ -20,8 +20,10 @@ state Application {
 Discovered --> FilteredOut : prefilter (location, keywords, duplicate)
 Discovered --> Scored : match role
 Scored --> Archived : below threshold
-Scored --> Tailored : tailor role
-Tailored --> ReadyForReview : honesty check run, user notified
+Scored --> Tailored : tailor role suggests\n(nothing applied)
+Tailored --> Tailored : user answers its questions\n(a new round)
+Tailored --> ReadyForReview : user accepts suggestions\nfiles made from those only
+ReadyForReview --> Tailored : user answers again
 
 state "Ready for review" as ReadyForReview
 ReadyForReview --> Rejected : user rejects (reason kept)

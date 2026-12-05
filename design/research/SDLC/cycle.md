@@ -118,4 +118,7 @@ orders, letter), applied by the code with every refused edit shown, the letter m
 style, both rendered, fit checked with one "too long" retry, and honesty checked; the 2 best new
 matches tailored each round; the Inbox shows the files and flags. Checked live on both CLIs with a
 planted instruction and a gap (both honest), and end to end on a real posting. 98 tests (14 live).
-Next: T3 (review page).
+T2 redesigned with the user (2026-12-05): suggestions only, the user accepts each, structure never
+changes, the AI asks when in doubt, letters from the user's own sample letter, the date set by the
+app in the sample's format. Checked live on both CLIs and on the user's own CV and letter (counts
+only). 101 tests (14 live). Next: T3 (review page).

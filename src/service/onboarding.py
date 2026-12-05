@@ -63,6 +63,27 @@ class Onboarding:
         self.settings.set(KEY, None)
         return {"paragraphs": len(paragraphs), "from_pdf": pdf is not None}
 
+    def upload_letter(self, filename: str, data: bytes) -> dict:
+        """The user's own cover letter (Word): every letter is made from it, keeping its layout and
+        structure; only its details change for each job, as the user accepts them (T2)."""
+        if len(data) > MAX_CV_BYTES:
+            raise OnboardingError("the letter is larger than 10 MB")
+        if not data.startswith(b"PK"):
+            raise OnboardingError(f"{filename or 'the file'} is not a Word (.docx) file")
+        self.paths.profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+        new = self.paths.letter_sample.with_suffix(".new")
+        self._write(new, data)
+        try:
+            paragraphs = CvDocument(new).paragraphs()
+        except Exception as e:  # noqa: BLE001  python-docx raises several kinds on a broken file
+            new.unlink()
+            raise OnboardingError(f"the letter could not be read: {type(e).__name__}") from e
+        if not paragraphs:
+            new.unlink()
+            raise OnboardingError("no text found in the letter")
+        new.replace(self.paths.letter_sample)
+        return {"paragraphs": len(paragraphs)}
+
     @staticmethod
     def _write(path, data: bytes) -> None:
         path.touch(mode=0o600)

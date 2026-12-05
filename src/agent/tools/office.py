@@ -1,6 +1,7 @@
 """LibreOffice, headless, for file conversions: a PDF-only CV to DOCX once (F6), and each tailored
 CV to PDF (S4, T1); `pdf_pages` reads a PDF's text page by page for the fit check (poppler's
-`pdftotext`, installed with the desktop). It runs with its own profile, so it never clashes with a LibreOffice the
+`pdftotext`, installed with the desktop); `missing_fonts` says which of a document's fonts this
+computer lacks (fontconfig's `fc-match`), since LibreOffice then draws the PDF with look-alikes. It runs with its own profile, so it never clashes with a LibreOffice the
 user has open. The snap build sees only its own folder under ~/snap and non-hidden home folders, so
 every conversion happens in a work folder inside ~/snap/libreoffice/common/ for the snap (a
 temporary folder otherwise), and the work folder is deleted afterwards."""
@@ -65,3 +66,22 @@ def pdf_pages(pdf: Path) -> list[str]:
     if done.returncode:
         raise OfficeError(f"pdftotext could not read the PDF: {done.stderr.strip()[-300:]}")
     return done.stdout.split("\f")[:-1]  # every page ends with a form feed
+
+
+SYMBOLS = {"symbol", "wingdings", "noto sans symbols", "opensymbol", "courier new"}  # bullets and marks only
+# free fonts with the same letter widths: a PDF drawn with them keeps the Word file's lines and pages
+SAME_SIZE = {"times new roman": "liberation serif", "arial": "liberation sans", "courier new": "liberation mono",
+             "calibri": "carlito", "cambria": "caladea", "georgia": "gelasio"}
+
+
+def missing_fonts(fonts: set[str]) -> dict[str, str]:
+    """{font: the look-alike LibreOffice will use} for each font this computer does not have: the
+    PDF made here then looks different from the Word file (in Word, at an employer, it does not)."""
+    if not shutil.which("fc-match"):
+        return {}
+    out = {}
+    for font in sorted(f for f in fonts if f.casefold() not in SYMBOLS and not f.startswith("+")):
+        got = subprocess.run(["fc-match", font, "family"], capture_output=True, text=True, timeout=10).stdout.strip()
+        if got.split(",")[0].casefold() not in (font.casefold(), SAME_SIZE.get(font.casefold())):
+            out[font] = got.split(",")[0]
+    return out

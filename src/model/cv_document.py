@@ -3,30 +3,33 @@ order: b<n> for the body (tables and text boxes included), h<n> and f<n> for hea
 The master is read as it is; a tailored copy is edited by these ids and saved elsewhere, so the
 master file is never written.
 
+The same class reads the user's sample cover letter, which is tailored the same way (T2).
+
+The structure never changes (decided with the user 2026-12-05): only a paragraph's wording does,
+and only where the user accepted the suggestion. `shape_problem` refuses a new text that would
+change more than details: a date or number added where there was none (or one taken away), tabs,
+line breaks, the label before a colon, a link, or a much longer paragraph. Nothing is moved, added
+or removed.
+
 An edit aligns the new text with the old, character by character: kept characters keep their own
 run, inserted ones take the run of the character before them. The runs are reused in place, so bold
 labels, italic dates, tabs, hyperlinks and every untouched paragraph stay exactly as they were.
-Bullets are reordered by moving sibling paragraphs. Tracked changes are accepted when the file is
-opened (in memory), so what is edited is what the user sees with changes accepted.
+Tracked changes are accepted when the file is opened (in memory), so what is edited is what the
+user sees with changes accepted.
 
 The fit check compares the tailored PDF with the original: more pages, or an untouched paragraph
-pushed to a later page, means the edit is too long.
-
-A cover letter (T2) is made from a copy of the CV: its letterhead (the name and contact lines at
-the top), page size, margins, and the name and contact lines of its headers and footers stay; the rest gives way to the letter's
-paragraphs, each made like the CV's usual body paragraph, so the letter is in the CV's style."""
+pushed to a later page, means the edit is too long."""
 
 from __future__ import annotations
 
-import copy
 import difflib
-from collections import Counter
+import re
+import zipfile
+from datetime import date, datetime
 from pathlib import Path
-from typing import Callable
 
 from docx import Document
 from docx.oxml.ns import qn
-from lxml import etree
 
 W_P, W_R, W_T, W_TAB, W_BR = (qn(t) for t in ("w:p", "w:r", "w:t", "w:tab", "w:br"))
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
@@ -40,10 +43,41 @@ DROP = {qn(f"w:{t}") for t in ("del", "moveFrom", "rPrChange", "pPrChange", "sec
                                "moveFromRangeStart", "moveFromRangeEnd", "moveToRangeStart", "moveToRangeEnd")}
 KEY_CHARS = 40  # what of a paragraph's start the fit check looks for on the pages
 MIN_KEY = 12  # shorter paragraphs ("Python", a date) appear in too many places to place them
-# ponytail: the letterhead is among the CV's first 6 blocks with text, each shorter than 400
-# characters (a CV laid out as one big two-column table keeps no table); tune on real CVs
-LETTERHEAD, LETTERHEAD_CHARS = 6, 400
-BODY_CHARS = 60  # a paragraph this long is body text: the letter's paragraphs are made like it
+NUMBER = re.compile(r"\d+(?:[.,/:-]\d+)*")  # a date, a year, a figure
+LABEL = re.compile(r"^([^:\n]{1,40}):")  # "Skills:", "Languages:"
+# ponytail: a suggestion may grow its paragraph by a tenth (and 15 characters for short ones);
+# the fit check still catches a CV that grows; tune if suggestions are cut too short
+LONGER, SLACK = 1.10, 15
+DATES = ("%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%d %B %Y", "%B %d, %Y", "%d %b %Y", "%b %d, %Y")
+
+
+def shape_problem(old: str, new: str, links: list[str] = ()) -> str | None:
+    """Why `new` would change a paragraph's structure and not only its details, or None."""
+    if len(NUMBER.findall(old)) != len(NUMBER.findall(new)):
+        return "it adds or removes a date or number; they stay where you put them"
+    if (old.count("\t"), old.count("\n")) != (new.count("\t"), new.count("\n")):
+        return "it changes the paragraph's tabs or line breaks"
+    label = LABEL.match(old)
+    if label and not new.startswith(label.group(0)):
+        return f'it changes the label "{label.group(0)}"'
+    if any(link and link not in new for link in links):
+        return "it drops or changes a link"
+    if len(new) > len(old) * LONGER + SLACK:
+        return "it is much longer than the paragraph it replaces"
+    return None
+
+
+def dated_like(text: str, day: date) -> str | None:
+    """`day` written the way `text` writes a date ("25/08/2024" gives "05/12/2026"), when `text` is only a date."""
+    t = text.strip().rstrip(".")
+    for f in DATES:
+        try:
+            datetime.strptime(t, f)
+        except ValueError:
+            continue
+        written = f.replace("%d", str(day.day)) if "%B" in f or "%b" in f else f  # "5 December", "05/12"
+        return day.strftime(written) + ("." if text.strip().endswith(".") else "")
+    return None
 
 
 def _run_text(r) -> str:
@@ -119,70 +153,6 @@ class CvDocument:
                 out.append({"id": pid, "text": text.strip()})
         return out
 
-    def list_items(self) -> set[str]:
-        """Ids of list paragraphs (bullets), numbered by themselves or by a list style; only items of one
-        list, side by side, can be reordered."""
-        out = set()
-        for pid, p in self._paras.items():
-            ppr = p.find(qn("w:pPr"))
-            style = ppr.find(qn("w:pStyle")) if ppr is not None else None
-            if ppr is not None and (ppr.find(qn("w:numPr")) is not None or
-                                    (style is not None and "list" in style.get(qn("w:val"), "").casefold())):
-                out.add(pid)
-        return out
-
-    def make_letter(self, paragraphs: list[str], personal: Callable[[str], bool]) -> None:
-        """Turn this copy of the CV into a letter: the letterhead (the first blocks, up to the last one
-        that holds the user's name or contact details), then `paragraphs` ("" for a blank line)."""
-        body = self.doc.element.body
-        blocks = [e for e in body if e.tag != qn("w:sectPr")]
-        top = [e for e in blocks if any(c.isalnum() for c in "".join(_run_text(r) for r in e.iter(W_R)))][:LETTERHEAD]
-        heads = [e for e in top if len(t := "".join(_run_text(r) for r in e.iter(W_R))) < LETTERHEAD_CHARS and personal(t)]
-        rest = blocks[blocks.index(heads[-1]) + 1:] if heads else blocks
-        model = self._body_model(rest)
-        for e in rest:
-            body.remove(e)
-        sect = body.find(qn("w:sectPr"))
-        for text in paragraphs:
-            p = copy.deepcopy(model)
-            _set_run_text(p.find(W_R), text)
-            if sect is not None:
-                sect.addprevious(p)
-            else:
-                body.append(p)
-        for _, root in self.parts[1:]:  # headers and footers keep the user's name and contacts only ("Curriculum vitae" goes)
-            for p in root.iter(W_P):
-                runs = _text_runs(p)
-                if not personal("".join(_run_text(r) for r in runs)):
-                    for r in runs:
-                        _set_run_text(r, "")
-        self._paras = self._elements()
-        self.touched = set(self._paras)
-
-    @staticmethod
-    def _body_model(blocks) -> object:
-        """An empty copy of the CV's usual body paragraph: the most common paragraph settings among
-        top-level paragraphs that are not list items and hold some text, with its first run's formatting."""
-        counts, first = Counter(), {}
-        for p in (e for e in blocks if e.tag == W_P):
-            ppr = p.find(qn("w:pPr"))
-            if (ppr is not None and ppr.find(qn("w:numPr")) is not None) or \
-                    len("".join(_run_text(r) for r in _text_runs(p))) < BODY_CHARS:
-                continue
-            key = etree.tostring(ppr) if ppr is not None else b""
-            counts[key] += 1
-            first.setdefault(key, p)
-        if not counts:
-            p = etree.Element(W_P)
-            p.append(etree.Element(W_R))
-            return p
-        model = copy.deepcopy(first[counts.most_common(1)[0][0]])
-        run = copy.deepcopy(_text_runs(model)[0])
-        for child in [c for c in model if c.tag != qn("w:pPr")]:
-            model.remove(child)
-        model.append(run)
-        return model
-
     def _para(self, pid: str):
         if pid not in self._paras:
             raise ValueError(f"the CV has no paragraph {pid}")
@@ -218,20 +188,15 @@ class CvDocument:
         holders = set(p.iterancestors(W_P))  # the paragraph a text box stands in changed with it
         self.touched.update([pid, *(i for i, e in self._paras.items() if e in holders)])
 
-    def reorder(self, ids: list[str]) -> None:
-        """Put one list's items (one job's bullets) in the given order, in the same slots. Only list
-        items side by side: a bullet never moves under another heading or job."""
-        els = [self._para(i) for i in ids]
-        parent = els[0].getparent()
-        slots = sorted(parent.index(e) for e in els) if all(e.getparent() is parent for e in els) else []
-        if len(set(ids)) != len(ids) or len(ids) < 2 or not set(ids) <= self.list_items() \
-                or not slots or slots[-1] - slots[0] != len(slots) - 1:
-            raise ValueError("only items of one list, side by side, can be reordered")
-        for e in els:
-            parent.remove(e)
-        for slot, e in zip(slots, els):
-            parent.insert(slot, e)
-        self.touched.update(ids)
+    def links(self, pid: str) -> list[str]:
+        """The text of each link in a paragraph (a web address shown, a portfolio name)."""
+        return ["".join(_run_text(r) for r in h.iter(W_R)) for h in self._para(pid).iter(qn("w:hyperlink"))]
+
+    def fonts(self) -> set[str]:
+        """The fonts the file names: in its runs, styles and theme."""
+        with zipfile.ZipFile(self.path) as z:
+            xml = " ".join(z.read(n).decode("utf-8", "ignore") for n in z.namelist() if n.endswith(".xml"))
+        return set(re.findall(r'w:(?:ascii|hAnsi)="([^"]+)"', xml)) | set(re.findall(r'<a:latin typeface="([^"]+)"', xml)) - {""}
 
     def save(self, path: Path) -> Path:
         if Path(path).resolve() == self.path.resolve():

@@ -22,7 +22,8 @@ TABLE = {
     "suggest": ((), 600),
     # D5: a few jobs per run with the CV (no name or contact lines) and searches in the prompt
     "match": ((), 900),
-    # T2: the CV (no name or contact lines), the match's reasons and gaps, and one job in the prompt
+    # T2: suggestions and questions only; the CV and the user's letter (no name or contact lines),
+    # the match's reasons and gaps, one job, and earlier answers in the prompt
     "tailor": ((), 900),
 }
 

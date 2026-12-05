@@ -58,17 +58,19 @@ class Match:
 
 @dataclass
 class Tailoring:
-    """The tailor role's work for one job (T2) and what the code found in it. The files (cv.docx,
-    cv.pdf, letter.docx, letter.pdf) are in `folder`; `content_hash` covers both Word files, so an
-    approval (T4) is void once either changes."""
+    """One round of the tailor role for one job (T2): suggestions the user accepts or not, questions
+    for the user, and, once the user has chosen, the files made from the accepted suggestions only
+    (cv.docx, cv.pdf, letter.docx, letter.pdf in `folder`). `content_hash` covers both Word files,
+    so an approval (T4) is void once either changes."""
     job_id: int
     folder: str
-    edits: list[dict] = field(default_factory=list)  # [{"id", "before", "after", "why"}]
-    order: list[list[str]] = field(default_factory=list)  # bullets put in a new order
-    letter: list[str] = field(default_factory=list)  # the letter's paragraphs as written
-    flags: list[dict] = field(default_factory=list)  # honesty: [{"id", "term", "kind"}]; block approval
+    # [{"n", "doc": "cv" | "letter", "id", "before", "after", "why", "flags": [{"term", "kind"}]}]
+    suggestions: list[dict] = field(default_factory=list)
+    questions: list[dict] = field(default_factory=list)  # [{"question", "why"}] for the user
+    answers: list[dict] = field(default_factory=list)  # [{"question", "answer"}] this round was given
+    accepted: list[int] | None = None  # the suggestions the files were made with; None before
+    refused: list[str] = field(default_factory=list)  # suggestions the code dropped, and why
     fit: list[str] = field(default_factory=list)  # what no longer fits its page
-    skipped: list[str] = field(default_factory=list)  # edits the code refused, and why
     note: str = ""
     content_hash: str = ""
     run_id: int | None = None
@@ -117,13 +119,14 @@ class Job:
         self.state = "scored" if match.score >= min_score else "archived"
 
     def tailoring(self) -> None:
-        """The tailor role has answered; the code's checks (fit, honesty) are still to come."""
-        if self.state != "scored":
+        """Suggestions are waiting for the user (again, after they answered the role's questions)."""
+        if self.state not in ("scored", "tailored", "ready_for_review"):
             raise ValueError(f"a {self.state} job cannot be tailored")
         self.state = "tailored"
 
     def ready_for_review(self) -> None:
-        if self.state != "tailored":
+        """The user chose their suggestions and the files are made."""
+        if self.state not in ("tailored", "ready_for_review"):
             raise ValueError(f"a {self.state} job is not tailored")
         self.state = "ready_for_review"
 

@@ -19,3 +19,9 @@
 .inbox .flag { color: var(--warn); }
 .inbox p { margin: 0; }
 .inbox #reads ul { margin: 0.4rem 0 0; padding-left: 1.2rem; color: var(--muted); }
+.inbox .suggestion { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+.inbox .suggestion del { color: var(--muted); }
+.inbox .suggestion ins { text-decoration: none; color: var(--ok); }
+.inbox .questions { display: grid; gap: 0.4rem; }
+.inbox .questions textarea { font: inherit; width: 100%; background: var(--bg); color: inherit;
+  border: 1px solid var(--line); border-radius: var(--radius); }

@@ -71,6 +71,12 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
 - The honesty check flags every new date, number, proper noun or skill term in edited text.
   Flagged changes block approval until the user accepts or removes each one.
 - A requirement the user does not meet is reported as a gap, never written around.
+- The AI suggests; the user decides (decided with the user 2026-12-05). A role that touches the
+  user's CV or letter returns suggestions with their reasons, never applied edits; the user accepts
+  each, and only accepted suggestions reach the files. The structure of the CV and the letter never
+  changes: nothing is added, removed or moved, and no date or number is added where the user put
+  none. A cover letter is the user's own sample letter with its job-specific paragraphs reworded.
+- When in doubt, the AI asks the user and does not assume, above all about the user's own data.
 - Sensitive answers (work authorisation, visa, salary, notice period, relocation, criminal record,
   disability, demographic and EEO questions) come only from the approved answers vault. A question
   with no approved answer is left empty and asked to the user. An answer the user gives becomes

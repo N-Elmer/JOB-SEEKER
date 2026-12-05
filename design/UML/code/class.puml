@@ -15,12 +15,11 @@ package "src/model" {
   class CvDocument {
     +paragraphs(): id and text
     +edit(id, text)
-    +reorder(ids)
+    +links(id), fonts()
     +save(copy)
     +fit(pages before, pages after): problems
-    +list_items(): ids
-    +make_letter(paragraphs, personal)
   }
+  note right of CvDocument : shape_problem(old, new, links)\ndated_like(text, day)
   class HonestyCheck {
     +flags(id, text): new numbers, titles, names, job words
   }
@@ -53,9 +52,9 @@ package "src/model" {
     +flags: ghost, scam, location
   }
   class Tailoring {
-    +edits, order, letter
-    +flags, fit, skipped
-    +content_hash
+    +suggestions (before, after, why, flags)
+    +questions, answers, accepted
+    +refused, fit, note, content_hash
   }
   class Approval {
     +is_valid_for(tailoring, answers): bool
@@ -304,8 +303,9 @@ package "src/service" {
     +min_score()
   }
   class Tailor {
-    +start(job, background): run_id
-    +make(job, answer): Tailoring
+    +start(job, background, answers): run_id
+    +suggest(job, docs, answer): Tailoring
+    +build(job, accepted): Tailoring
     +waiting(n): best matches
   }
   class JobIntake {
@@ -401,7 +401,7 @@ Scheduler --> Matcher : batches
 Scheduler --> Tailor : best new matches
 JobSeeker *-- Tailor
 Tailor --> Harness : tailor role
-Tailor --> CvDocument : edits, letter
+Tailor --> CvDocument : CV and sample letter
 Tailor --> HonestyCheck
 Tailor --> LibreOffice : PDFs
 Tailor --> JobRepository : tailorings

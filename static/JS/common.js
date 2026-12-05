@@ -42,3 +42,11 @@ export function el(tag, text = "", className = "") {
   if (className) node.className = className;
   return node;
 }
+
+// A note on the fonts of the user's Word file that this computer lacks: its PDFs use look-alikes.
+export function fontNote(missing) {
+  const pairs = Object.entries(missing || {});
+  if (!pairs.length) return "";
+  return ` Its fonts ${pairs.map(([f, s]) => `${f} (drawn as ${s})`).join(", ")} are not on this computer, so PDFs made`
+    + " here look different from your Word file. Install them, or send employers the Word file.";
+}

@@ -1,19 +1,26 @@
 {
   "type": "object",
   "properties": {
-    "edits": {
+    "suggestions": {
       "type": "array",
-      "maxItems": 15,
+      "maxItems": 30,
       "items": {
         "type": "object",
         "properties": {
+          "doc": {
+            "type": "string",
+            "enum": [
+              "cv",
+              "letter"
+            ]
+          },
           "id": {
             "type": "string",
             "maxLength": 12
           },
           "text": {
             "type": "string",
-            "maxLength": 1500
+            "maxLength": 2000
           },
           "why": {
             "type": "string",
@@ -21,6 +28,7 @@
           }
         },
         "required": [
+          "doc",
           "id",
           "text",
           "why"
@@ -28,25 +36,26 @@
         "additionalProperties": false
       }
     },
-    "order": {
+    "questions": {
       "type": "array",
-      "maxItems": 8,
+      "maxItems": 5,
       "items": {
-        "type": "array",
-        "maxItems": 40,
-        "items": {
-          "type": "string",
-          "maxLength": 12
-        }
-      }
-    },
-    "letter": {
-      "type": "array",
-      "minItems": 3,
-      "maxItems": 8,
-      "items": {
-        "type": "string",
-        "maxLength": 1500
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "question",
+          "why"
+        ],
+        "additionalProperties": false
       }
     },
     "note": {
@@ -55,9 +64,8 @@
     }
   },
   "required": [
-    "edits",
-    "order",
-    "letter",
+    "suggestions",
+    "questions",
     "note"
   ],
   "additionalProperties": false

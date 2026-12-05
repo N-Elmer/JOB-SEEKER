@@ -10,6 +10,13 @@ function link(text, url) {
   return a;
 }
 
+function button(text, onClick) {
+  const b = el("button", text);
+  b.type = "button";
+  b.addEventListener("click", onClick);
+  return b;
+}
+
 function when(stamp) {
   return stamp ? WHEN.format(new Date(stamp)) : "";
 }
@@ -106,7 +113,8 @@ class InboxPage {
     }
     this.note(jobs.length ? "" : {
       scored: "No matches yet. Jobs found are scored a few at a time; Search now starts a round.",
-      ready_for_review: "No tailored CVs yet. The best matches are tailored after each search, or with Tailor CV and letter.",
+      tailored: "No suggestions waiting. The best matches get some after each search, or ask on a match.",
+      ready_for_review: "Nothing made yet: tick the suggestions you want on a job, then make its CV and letter.",
       discovered: "No jobs waiting to be scored.", archived: "No jobs below your bar.",
       filtered_out: "No jobs filtered out."}[this.state]);
     document.getElementById("jobs").replaceChildren(...jobs.map((j) => this.card(j)));
@@ -114,43 +122,91 @@ class InboxPage {
 
   tailorButton(j) {
     const busy = this.tailoring && this.tailoring.job !== null;
-    const b = el("button", busy && this.tailoring.job === j.id ? "Tailoring…" : "Tailor CV and letter");
-    b.type = "button";
+    const b = button(busy && this.tailoring.job === j.id ? "Working…" : "Suggest CV and letter changes", () =>
+      this.act(b, () => this.api.post(`/api/jobs/${j.id}/tailor`),
+               "The tailor agent is reading the job. Its suggestions and questions appear under Suggestions to review."));
     b.disabled = busy;
-    b.addEventListener("click", async () => {
-      b.disabled = true;
-      try {
-        await this.api.post(`/api/jobs/${j.id}/tailor`);
-        this.note("The tailor agent is at work; the job moves to Ready for review when it is done.");
-      } catch (err) {
-        this.note(err.message);
-      }
-      this.loadJobs();
-    });
-    const last = this.tailoring && this.tailoring.last;
     const row = el("div", "", "row");
     row.append(b);
+    const last = this.tailoring && this.tailoring.last;
     if (last && last.job === j.id && last.error) row.append(el("span", `Last try failed: ${last.error}`, "bad"));
     return row;
   }
 
-  // T2's results, short: the files, what blocks approval, what the code refused; the full review is T3
+  async act(b, work, done) {
+    b.disabled = true;
+    try {
+      await work();
+      this.note(done);
+    } catch (err) {
+      this.note(err.message);
+    }
+    this.loadJobs();
+  }
+
+  // T2: the agent's suggestions, each accepted by the user or not; its questions; the files made
+  // with the accepted ones only. The full review page is T3.
   tailored(j) {
     const t = j.tailoring;
-    const files = el("p");
-    const file = (name, text) => link(text, `/api/jobs/${j.id}/files/${name}`);
-    files.append("CV ", file("cv.pdf", "PDF"), " · ", file("cv.docx", "Word"), `, ${t.edits.length} paragraphs `
-                 + `rewritten${t.order.length ? ", bullets reordered" : ""}; letter `, file("letter.pdf", "PDF"),
-                 " · ", file("letter.docx", "Word"));
-    const out = [files];
+    const out = [];
     if (t.note) out.push(el("p", t.note, "muted"));
-    if (t.flags.length) {
-      out.push(el("p", "New in the text, not in your CV (check each one):", "flag"),
-               list(t.flags.map((f) => `${f.term} (${f.kind}, ${f.id === "letter" ? "letter" : "CV"})`), "flag"));
+    if (t.questions.length) out.push(this.questions(j, t));
+    const box = el("details");
+    box.open = t.accepted === null;
+    box.append(el("summary", `Suggestions to review (${t.suggestions.length})`));
+    const picks = t.suggestions.map((s) => {
+      const label = el("label", "", "suggestion");
+      const tick = Object.assign(el("input"), { type: "checkbox", checked: (t.accepted || []).includes(s.n) });
+      tick.dataset.n = s.n;
+      const text = el("div");
+      text.append(el("strong", `${s.doc === "cv" ? "CV" : "Letter"} ${s.id}: `), el("del", s.before), el("br"),
+                  el("ins", s.after), el("br"), el("span", s.why, "muted"));
+      if (s.flags.length) text.append(el("br"), el("span", `Not in your CV: ${s.flags.map((f) => `${f.term} (${f.kind})`)
+        .join(", ")}. Accept only if it is true.`, "flag"));
+      label.append(tick, text);
+      return label;
+    });
+    box.append(...picks);
+    const row = el("div", "", "row");
+    const all = button("Tick all", () => picks.forEach((p) => { p.querySelector("input").checked = true; }));
+    const make = button(t.accepted === null ? "Make CV and letter with the ticked changes" : "Make them again", () =>
+      this.act(make, async () => {
+        this.note("Making your CV and letter…");
+        const r = await this.api.post(`/api/jobs/${j.id}/build`, {
+          accept: picks.filter((p) => p.querySelector("input").checked).map((p) => Number(p.querySelector("input").dataset.n)) });
+        if (r.fit.length) throw new Error(`Made, but it does not fit: ${r.fit.join("; ")}. Untick the longest changes and make them again.`);
+      }, "Made with the changes you ticked, and nothing else."));
+    row.append(all, make);
+    box.append(row);
+    if (t.refused.length) box.append(el("p", `Left out by the app: ${t.refused.join("; ")}.`, "muted"));
+    out.push(box);
+    if (t.accepted !== null) {
+      const files = el("p");
+      const file = (name, text) => link(text, `/api/jobs/${j.id}/files/${name}`);
+      files.append(`Made with ${t.accepted.length} of your ticked changes: CV `, file("cv.pdf", "PDF"), " · ",
+                   file("cv.docx", "Word"), "; letter ", file("letter.pdf", "PDF"), " · ", file("letter.docx", "Word"));
+      out.push(files);
+      if (t.fit.length) out.push(el("p", `Does not fit: ${t.fit.join("; ")}.`, "flag"));
     }
-    if (t.fit.length) out.push(el("p", `Does not fit: ${t.fit.join("; ")}.`, "flag"));
-    if (t.skipped.length) out.push(el("p", `Left out: ${t.skipped.join("; ")}.`, "muted"));
     return out;
+  }
+
+  questions(j, t) {
+    const form = el("div", "", "questions");
+    form.append(el("p", "The agent asks before it suggests more (answer what you like):"));
+    const boxes = t.questions.map((q) => {
+      const label = el("label", q.question);
+      const box = Object.assign(el("textarea"), { rows: 2, maxLength: 2000 });
+      box.dataset.question = q.question;
+      label.append(el("span", ` (${q.why})`, "muted"), box);
+      form.append(label);
+      return box;
+    });
+    const send = button("Send answers and ask again", () => this.act(send, () => this.api.post(`/api/jobs/${j.id}/answers`, {
+      answers: boxes.filter((b) => b.value.trim()).map((b) => ({ question: b.dataset.question, answer: b.value.trim() })) }),
+    "The agent is reading your answers; new suggestions follow."));
+    form.append(send);
+    return form;
   }
 
   card(j) {

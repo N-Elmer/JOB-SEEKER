@@ -30,8 +30,9 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
   Dubai Careers). Only sources whose terms and robots.txt do
   not forbid automated access and that need no account or key: no LinkedIn, Indeed or Glassdoor.
 - **Scores each match** with its reasons and your gaps, and flags ghost and scam postings.
-- **Tailors your CV honestly.** It reorders, rephrases and emphasises your own experience, never
-  invents, and keeps your Word file's formatting; you see every change as a diff and the PDF.
+- **Suggests, never surprises.** For each good match it suggests small rewordings of your CV and of
+  your own sample cover letter, and asks you when it is not sure. Nothing changes until you accept a
+  suggestion; your CV's and letter's layout never changes, and it never invents.
 - **Fills the form, never submits it.** After your approval it fills the application in a visible
   Chrome window and hands it to you. Seven guard layers, in code, stop it from sending a form.
 - **Keeps a record of every application:** the posting, its address, the CV and cover letter used
@@ -76,16 +77,21 @@ desktop notification tells you when new ones arrive (D6). Phase 2 is complete. P
 tailoring: your Word CV can be edited by paragraph while every bold label, date and bullet keeps
 its formatting, turned into a PDF and checked to still fit its pages; an honesty check flags any
 number, title, name, skill or word from the job that your CV does not already say (T1). For your
-best matches the tailor agent then rewrites a few lines of your CV for the job, puts the most
-relevant bullets first and writes a cover letter in your CV's own style; anything it may not
-change (your name, your contact details, a bullet under another job) is left as it was, and the
-Inbox shows both PDFs with every flag to check (T2). Next: the review page (T3).
+best matches the tailor agent then suggests rewordings of your CV and of your own sample cover
+letter (uploaded on the Profile page) for the job, each with its reason and any flag to check, and
+asks you what it is not sure of. You tick the suggestions you accept in the Inbox; only then are
+the CV and letter made, from those alone. Your name, contact lines and letterhead never reach the
+agent, and a suggestion that would add a date or number or change the layout is refused (T2).
+Next: the review page (T3).
 
 ## Requirements
 
 Linux with a system tray (GNOME needs the AppIndicator extension) and the system's Python GTK
 bindings (`python3-gi`, installed with GNOME), Python 3.12, Google Chrome,
-LibreOffice, `pdftotext` (poppler-utils, installed with GNOME), and Claude Code or Codex installed
+LibreOffice, `pdftotext` (poppler-utils, installed with GNOME), the fonts your CV and letter use
+(the Profile page names any the PDF would replace; for Word's fonts:
+`sudo apt install ttf-mscorefonts-installer fonts-crosextra-carlito fonts-crosextra-caladea`),
+and Claude Code or Codex installed
 and signed in. Optional: Thunderbird (mail; it does
 not need to be open: when it is closed, the app runs it in the background for a minute to check
 mail, and Open Thunderbird in the tray opens yours), Ollama with `ollama pull laya`,
