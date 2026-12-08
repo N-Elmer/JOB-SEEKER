@@ -84,7 +84,7 @@ class Tailor:
             job = next(iter(self.jobs.get([job_id])), None)
             if job is None:
                 raise TailorError(f"no job {job_id}")
-            if job.state not in (("tailored", "ready_for_review") if answers else ("scored",)):
+            if job.state not in (("tailored", "ready_for_review", "ready_to_fill") if answers else ("scored",)):
                 raise TailorError(f"{'answers are for a job with suggestions' if answers else 'only a scored job is tailored'}; "
                                   f"this one is {job.state.replace('_', ' ')}")
             before = self.jobs.tailorings([job.id]).get(job.id)
@@ -188,7 +188,7 @@ class Tailor:
         `wording` ({n: text}) is the user's own text for some of them."""
         job = next(iter(self.jobs.get([job_id])), None)
         t = self.jobs.tailorings([job_id]).get(job_id)
-        if job is None or t is None or job.state not in ("tailored", "ready_for_review"):
+        if job is None or t is None or job.state not in ("tailored", "ready_for_review", "ready_to_fill"):
             raise TailorError("this job has no suggestions waiting")
         chosen = [s for s in t.suggestions if s["n"] in set(accepted)]
         docs, folder = self._docs(), Path(t.folder)
@@ -221,7 +221,7 @@ class Tailor:
         """The flagged changes the user says are true (the rest stay unconfirmed and block approval)."""
         job = next(iter(self.jobs.get([job_id])), None)
         t = self.jobs.tailorings([job_id]).get(job_id)
-        if job is None or t is None or job.state != "ready_for_review":
+        if job is None or t is None or job.state not in ("ready_for_review", "ready_to_fill"):
             raise TailorError("only a job ready for review has changes to confirm")
         flagged = {s["n"] for s in t.suggestions if s["flags"] and s["n"] in (t.accepted or [])}
         t.confirmed = sorted(flagged & set(ns))

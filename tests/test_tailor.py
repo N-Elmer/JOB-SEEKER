@@ -251,6 +251,50 @@ class TailorApi(unittest.TestCase):
                          [("edit", "1 change in the user's own words"), ("snooze", "3 days"), ("reject", "The pay is too low")])
         self.assertEqual(self.client.get("/api/jobs/999", base_url=URL).status_code, 404)
 
+    def test_approval_binds_files_confirmations_and_answers(self):
+        """T4 (contract 3): approved only when every flagged change is confirmed; any change voids it;
+        the fill (A1) gets the approval only with its token."""
+        from src.model.profile import Answer, now
+        s, b = self.seeker, [self.ids[x] for x in BULLETS]
+        s.profiles.replace_answers([Answer("notice", "Notice period?", "One month", now())])
+        self.script({"suggestions": [
+            {"doc": "cv", "id": b[0], "text": "Built REST APIs in Python for invented clients.", "why": "plainer"},
+            {"doc": "cv", "id": b[1], "text": "Ran PostgreSQL databases of 2 TB on Kubernetes.", "why": "the platform"}],
+            "questions": [], "note": ""})
+        self.round()
+        self.assertIn("ready for review", self.post("approve").json["error"])  # nothing made yet
+        self.post("build", {"accept": [0, 1]})
+        self.assertIn("1 change says something", self.post("approve").json["error"])  # Kubernetes, unconfirmed
+        self.post("confirm", {"confirm": [1]})
+        res = self.post("approve")
+        self.assertEqual((res.status_code, res.json["state"]), (200, "ready_to_fill"))
+        self.assertEqual(self.post("approve").status_code, 409)  # once
+        token = self.client.get(f"/api/jobs/{self.job.id}", base_url=URL).json["approval"]["token"]
+        self.assertTrue(s.approvals.valid(self.job.id, token))
+        self.assertIsNone(s.approvals.valid(self.job.id, "not-the-token"))
+        self.assertIsNone(s.approvals.valid(self.job.id, ""))
+
+        def voided_by(change):
+            change()
+            self.assertIsNone(s.approvals.valid(self.job.id, token))
+            self.assertEqual(self.state(), "ready_for_review")
+            self.assertIsNone(self.client.get(f"/api/jobs/{self.job.id}", base_url=URL).json["approval"])
+            self.post("confirm", {"confirm": [1]})
+            self.assertEqual(self.post("approve").status_code, 200)
+            return self.client.get(f"/api/jobs/{self.job.id}", base_url=URL).json["approval"]["token"]
+
+        a = s.profiles.answers()[0]
+        a.edit(a.question, "Two months")
+        a.approve()
+        token = voided_by(lambda: s.profiles.replace_answers([a]))  # an approved answer reworded
+        token = voided_by(lambda: s.profiles.replace_answers([]))  # an approved answer withdrawn
+        token = voided_by(lambda: self.post("confirm", {"confirm": []}))  # a flagged change unconfirmed
+        voided_by(lambda: self.post("build", {"accept": [0, 1], "wording": [{"n": 0, "text": "Built REST APIs."}]}))
+        with s.db.connect() as con:
+            self.assertEqual(tuple(con.execute("SELECT count(*), count(voided_at) FROM approval").fetchone()), (5, 4))
+        self.assertEqual(self.post("reject", {"reason": ""}).json["state"], "rejected")
+        self.assertEqual(s.approvals.current(self.job.id), None)  # a rejected job's approval is void
+
     def test_a_failed_run_leaves_the_job_scored(self):
         self.script()
         self.assertTrue(self.round()["error"])

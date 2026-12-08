@@ -44,6 +44,7 @@ from src.database.job_repository import JobRepository
 from src.database.profile_repository import ProfileRepository
 from src.database.source_repository import SourceRepository
 from src.database.settings_repository import SettingsRepository
+from src.service.approvals import Approvals
 from src.service.autostart import ICON, Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import MAX_CV_BYTES, Onboarding
@@ -90,6 +91,7 @@ class JobSeeker:
                                    self.source_register, self.harness, self.profiles, self.settings, self.intake)
         self.matcher = Matcher(self.harness, self.jobs, self.profiles)
         self.tailor = Tailor(self.harness, self.jobs, self.profiles, self.office, self.paths)
+        self.approvals = Approvals(self.jobs, self.profiles)
         self._notifier: DesktopNotifier | None = None
         self.scheduler = Scheduler(self.sources, self.source_register, self.watchlist, self.intake, self.jobs, self.matcher,
                                    self.tailor, self.harness, self.profiles, self.settings, self._notify, self._settings_changed)
@@ -104,7 +106,7 @@ class JobSeeker:
         app.before_request(self._guard)
         app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding, self.ollama,
                                             self.source_register, self.watchlist, self.jobs, self.matcher,
-                                            self.tailor, self.scheduler, self._settings_changed).blueprint)
+                                            self.tailor, self.approvals, self.scheduler, self._settings_changed).blueprint)
         app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(CompaniesController(self.token).blueprint)

@@ -88,7 +88,9 @@ agent, and a suggestion that would add a date or number or change the layout is 
 Each job then has a Review page: the posting, why it matches and your gaps, every change (which
 you may reword), your CV and letter as PDFs, and the answers a form may use. A change that says
 something your CV does not waits until you confirm it is true; you can reject the job with a
-reason or snooze it for a few days (T3). Next: approving (T4).
+reason or snooze it for a few days (T3). When all is right you approve it: the approval holds
+for exactly those files and the answers you approved, and any later change to them cancels it, so
+nothing is ever filled in with something you did not see (T4). Next: Telegram (T5).
 
 ## Requirements
 

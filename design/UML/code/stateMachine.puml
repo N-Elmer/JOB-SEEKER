@@ -35,7 +35,8 @@ Snoozed --> ReadyForReview : the scheduler wakes it\n(desktop notification)
 ReadyForReview --> ReadyToFill : user approves (app or Telegram)\napproval token bound to CV, letter, answers
 
 state "Ready to fill" as ReadyToFill
-ReadyToFill --> ReadyForReview : CV, letter or answers edited\n(approval voided)
+ReadyToFill --> ReadyForReview : files made again, a change unconfirmed,\nor an approved answer changed (approval voided)
+ReadyToFill --> Rejected : user rejects
 ReadyToFill --> Filling : user clicks Fill (local app only)
 Filling --> NeedsAnswer : question with no approved answer
 NeedsAnswer --> Filling : user answers and approves

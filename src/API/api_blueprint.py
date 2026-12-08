@@ -23,6 +23,7 @@ from src.agent.tools.office import missing_fonts
 from src.model.cv_document import CvDocument
 from src.model.preferences import PREFERENCES, SCHEMA
 from src.model.profile import SENSITIVE
+from src.service.approvals import ApprovalError, Approvals
 from src.service.autostart import Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import Onboarding, OnboardingError
@@ -72,11 +73,12 @@ FILES = ("cv.pdf", "cv.docx", "letter.pdf", "letter.docx")  # a tailoring's file
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
                  ollama: OllamaClient, sources: SourceRepository, watchlist: Watchlist, jobs: JobRepository,
-                 matcher: Matcher, tailor: Tailor, scheduler: Scheduler, on_change: Callable[[], None] = lambda: None):
+                 matcher: Matcher, tailor: Tailor, approvals: Approvals, scheduler: Scheduler,
+                 on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
         self.onboarding, self.ollama, self.sources, self.watchlist, self.jobs = onboarding, ollama, sources, watchlist, jobs
-        self.matcher, self.tailor, self.scheduler = matcher, tailor, scheduler
+        self.matcher, self.tailor, self.approvals, self.scheduler = matcher, tailor, approvals, scheduler
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -109,6 +111,7 @@ class ApiBlueprint:
         bp.post("/jobs/<int:job_id>/confirm")(self.confirm_changes)
         bp.post("/jobs/<int:job_id>/reject")(self.reject_job)
         bp.post("/jobs/<int:job_id>/snooze")(self.snooze_job)
+        bp.post("/jobs/<int:job_id>/approve")(self.approve_job)
         bp.get("/jobs/<int:job_id>/files/<name>")(self.job_file)
         bp.get("/search")(self.search_state)
         bp.post("/search")(self.search)
@@ -289,6 +292,7 @@ class ApiBlueprint:
         each with its match when scored and its source's credit (contract 4), the count in each state,
         its latest tailoring (T2), and the matcher's and tailor's state. The Inbox (D6) reads these."""
         limit = min(max(request.args.get("limit", 200, type=int), 1), 1000)
+        self.approvals.sweep()  # a job whose approval no longer holds shows as ready for review
         jobs = self.jobs.recent(request.args.get("state"), limit)
         matches, tailorings = self.jobs.matches([j.id for j in jobs]), self.jobs.tailorings([j.id for j in jobs])
         sources = {r["id"]: {k: r[k] for k in ("name", "label", "attribution", "terms_url")} for r in self.sources.all()}
@@ -323,6 +327,7 @@ class ApiBlueprint:
     def job_detail(self, job_id: int):
         """One job for the review page (T3): the posting, its match, its latest tailoring with the
         flagged changes still to confirm, its source's credit and the user's decisions on it."""
+        approval = self.approvals.current(job_id)  # voids one that no longer holds, first
         job = self._job(job_id)
         t = self.jobs.tailorings([job_id]).get(job_id)
         source = next((r for r in self.sources.all() if r["id"] == job.source_id), None)
@@ -331,7 +336,17 @@ class ApiBlueprint:
                                            unconfirmed=t.unconfirmed(),
                                            files=[n for n in FILES if (Path(t.folder) / n).exists()]) if t else None,
                             source={k: source[k] for k in ("name", "label", "attribution", "terms_url")} if source else None,
-                            decisions=self.jobs.decisions(job_id), tailor=self.tailor.state()))
+                            decisions=self.jobs.decisions(job_id), tailor=self.tailor.state(),
+                            approval={k: getattr(approval, k) for k in ("approved_at", "channel", "token")}
+                            if approval else None))
+
+    def approve_job(self, job_id: int):
+        """The user's yes to this job's files and approved answers (T4); from the app, so channel app."""
+        try:
+            a = self.approvals.approve(job_id, "app")
+        except ApprovalError as e:
+            abort(409, str(e))
+        return jsonify(approved_at=a.approved_at, state="ready_to_fill")
 
     def confirm_changes(self, job_id: int):
         """The flagged changes the user confirms are true; each one left unconfirmed blocks approval."""

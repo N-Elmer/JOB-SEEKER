@@ -90,7 +90,9 @@ CREATE TABLE IF NOT EXISTS approval (
     answers_hash TEXT NOT NULL,
     channel TEXT NOT NULL CHECK (channel IN ('app', 'telegram')),
     approved_at TEXT NOT NULL,
-    voided_at TEXT
+    voided_at TEXT,
+    content_hash TEXT,  -- T4: the tailoring's Word files when approved
+    token TEXT  -- T4: what the fill (A1) must present
 );
 
 CREATE TABLE IF NOT EXISTS application (

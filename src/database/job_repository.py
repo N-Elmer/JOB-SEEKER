@@ -7,6 +7,7 @@ from dataclasses import astuple, fields
 from pathlib import Path
 
 from src.database.database import Database
+from src.model.approval import Approval
 from src.model.job import Job, Match, Tailoring
 from src.model.profile import now
 
@@ -134,6 +135,29 @@ class JobRepository:
                                          d.get("refused", []), json.loads(r["fit_json"] or "[]"), r["note"] or "",
                                          r["content_hash"], r["run_id"], r["created_at"], d.get("confirmed", []), r["id"])
         return out
+
+    def save_approval(self, job: Job, a: Approval) -> Approval:
+        """The approval and the job's new state (ready to fill), together."""
+        with self.db.connect() as con:
+            a.id = con.execute("INSERT INTO approval (job_id, tailoring_id, answers_hash, channel, approved_at, content_hash, "
+                               "token) VALUES (?, ?, ?, ?, ?, ?, ?)", (a.job_id, a.tailoring_id, a.answers_hash, a.channel,
+                                                                       a.approved_at, a.content_hash, a.token)).lastrowid
+            con.execute("UPDATE job SET state = ? WHERE id = ?", (job.state, job.id))
+        return a
+
+    def open_approvals(self) -> list[Approval]:
+        """Approvals not voided, the newest first."""
+        with self.db.connect() as con:
+            return [Approval(r["job_id"], r["tailoring_id"], r["content_hash"] or "", r["answers_hash"], r["channel"],
+                             r["token"] or "", r["approved_at"], r["voided_at"], r["id"])
+                    for r in con.execute("SELECT * FROM approval WHERE voided_at IS NULL ORDER BY id DESC")]
+
+    def void_approval(self, a: Approval, job: Job) -> None:
+        """The approval voided and its job's state (back to ready for review), together."""
+        a.voided_at = now()
+        with self.db.connect() as con:
+            con.execute("UPDATE approval SET voided_at = ? WHERE id = ?", (a.voided_at, a.id))
+            con.execute("UPDATE job SET state = ? WHERE id = ?", (job.state, job.id))
 
     def counts(self) -> dict[str, int]:
         with self.db.connect() as con:

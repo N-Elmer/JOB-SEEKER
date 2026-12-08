@@ -118,6 +118,8 @@ entity approval {
   channel
   approved_at
   voided_at
+  content_hash
+  token
 }
 entity application {
   *id

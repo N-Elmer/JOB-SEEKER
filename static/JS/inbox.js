@@ -91,6 +91,7 @@ class InboxPage {
       tailored: "No suggestions waiting. The best matches get some after each search, or ask on a match.",
       ready_for_review: "Nothing made yet: tick the suggestions you want on a job's Review page, then make its CV and letter.",
       snoozed: "No jobs snoozed.", rejected: "No jobs rejected.",
+      ready_to_fill: "Nothing approved yet: approve a job on its Review page.",
       discovered: "No jobs waiting to be scored.", archived: "No jobs below your bar.",
       filtered_out: "No jobs filtered out."}[this.state]);
     document.getElementById("jobs").replaceChildren(...jobs.map((j) => this.card(j)));
@@ -128,6 +129,7 @@ class InboxPage {
     const flagged = t && t.accepted ? t.suggestions.filter((s) => t.accepted.includes(s.n) && s.flags.length
       && !t.confirmed.includes(s.n)).length : 0;
     const what = j.state === "snoozed" ? `Back for review ${when(j.snooze_until)}.`
+      : j.state === "ready_to_fill" ? "Approved: ready to fill."
       : j.state === "rejected" ? "Rejected."
         : t && t.accepted === null ? `${t.suggestions.length} suggested changes and ${t.questions.length} questions wait for you.`
           : t ? `CV and letter made with ${t.accepted.length} of your changes${flagged ? `; ${flagged} to confirm` : ""}.` : "";
@@ -151,7 +153,7 @@ class InboxPage {
     }
     if (j.filter_reason) li.append(el("p", `Filtered out: ${j.filter_reason}.`, "muted"));
     if (j.state === "scored") li.append(this.tailorButton(j));
-    if (j.tailoring || ["scored", "snoozed", "rejected"].includes(j.state)) li.append(this.reviewLink(j));
+    if (j.tailoring || ["scored", "snoozed", "rejected", "ready_to_fill"].includes(j.state)) li.append(this.reviewLink(j));
     // contract 4: each job is credited to the source it came from, with a link to the job there
     const credit = el("p", "", "muted");
     if (j.source) {

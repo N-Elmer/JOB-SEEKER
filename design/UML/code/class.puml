@@ -63,6 +63,7 @@ package "src/model" {
     +unconfirmed(): flagged changes blocking approval
   }
   class Approval {
+    +tailoring_id, content_hash, answers_hash, token
     +is_valid_for(tailoring, answers): bool
   }
   enum ApplicationState
@@ -194,8 +195,11 @@ package "src/agent/harness" {
     +budget_left(): int
     +held(budget): reason or None
   }
-  class ApprovalService {
-    +approve(job, tailoring, answers): Approval
+  class ApprovalService as "Approvals" {
+    +approve(job, channel): Approval
+    +current(job): Approval or None
+    +valid(job, token): Approval or None
+    +sweep(): void what no longer holds
   }
 }
 

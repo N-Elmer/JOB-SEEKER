@@ -1016,7 +1016,25 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       for T6. The Inbox has Snoozed and Rejected tabs. Approve arrives with T4 (approval tokens).
       Checked through the API on invented data (reword, confirm, snooze, wake, reject, 409s for
       wrong states); the page served on the user's scratch job.
-- [ ] T4 Approval tokens.
+- [x] T4 Approval tokens.
+      Done 2026-12-08. `Approval` (src/model/approval.py) binds the job's tailoring (its id and the
+      hash of both Word files) and a hash of every approved answer, word for word, and carries a
+      random token; `is_valid_for(tailoring, answers)` is the only judge: void once the files
+      change, a flagged change is unticked, or an answer is edited, approved or withdrawn. The
+      `Approvals` service (src/service/approvals.py) approves a job ready for review once every
+      flagged change is confirmed (else 409 with the count), moves it to ready to fill, and voids
+      any approval that no longer holds whenever approvals are read (review page, Inbox, a fill's
+      start), so no edit path has to remember to: the job goes back to ready for review.
+      `valid(job, token)` is what the fill (A1, contract 2 layer 5) will ask: the job's valid
+      approval, only with its own token (compared in constant time). Approving is in the app
+      (channel app); Telegram (T5) will use the same service. The Review page has Approve
+      (disabled until every flagged change is confirmed) and, once approved, says what cancels
+      it; changes, confirmations and answers stay editable (making the files again says it
+      cancels the approval). A job ready to fill may be rejected. The Inbox has a Ready to fill
+      tab. The approval table gained the content hash and the token. Checked through the API on
+      invented data: refused before files and with an unconfirmed change, approved once, the
+      token checked, voided by a reworded answer, a withdrawn answer, an unticked change and new
+      files (each time back to ready for review), void when rejected.
 - [ ] T5 Telegram bot: pairing, notifications, inline buttons, replies to agent questions;
       email notifications (SMTP app password in the keyring).
 - [ ] T6 Learning from the user's decisions: rejection reasons and edits refine the searches and

@@ -128,19 +128,19 @@ class Job:
 
     def tailoring(self) -> None:
         """Suggestions are waiting for the user (again, after they answered the role's questions)."""
-        if self.state not in ("scored", "tailored", "ready_for_review"):
+        if self.state not in ("scored", "tailored", "ready_for_review", "ready_to_fill"):
             raise ValueError(f"a {self.state} job cannot be tailored")
         self.state = "tailored"
 
     def ready_for_review(self) -> None:
-        """The user chose their suggestions and the files are made."""
-        if self.state not in ("tailored", "ready_for_review"):
+        """The user chose their suggestions and the files are made (again: an approval no longer holds)."""
+        if self.state not in ("tailored", "ready_for_review", "ready_to_fill"):
             raise ValueError(f"a {self.state} job is not tailored")
         self.state = "ready_for_review"
 
     def reject(self) -> None:
         """The user does not want it (the reason goes with the decision); it is never put forward again."""
-        if self.state not in ("scored", "tailored", "ready_for_review", "snoozed"):
+        if self.state not in ("scored", "tailored", "ready_for_review", "snoozed", "ready_to_fill"):
             raise ValueError(f"a {self.state.replace('_', ' ')} job cannot be rejected")
         self.state, self.snooze_until = "rejected", None
 
@@ -153,6 +153,18 @@ class Job:
         if self.state != "snoozed":
             raise ValueError(f"a {self.state} job is not snoozed")
         self.state, self.snooze_until = "ready_for_review", None
+
+    def approve(self) -> None:
+        """The user approved its files and answers (T4): the form may be filled (A1)."""
+        if self.state != "ready_for_review":
+            raise ValueError(f"only a job ready for review is approved; this one is {self.state.replace('_', ' ')}")
+        self.state = "ready_to_fill"
+
+    def void(self) -> None:
+        """Its approval no longer holds (files, confirmations or answers changed)."""
+        if self.state != "ready_to_fill":
+            raise ValueError(f"a {self.state} job has no approval to void")
+        self.state = "ready_for_review"
 
     def filter_out(self, reason: str, duplicate_of: int | None = None) -> None:
         if self.state != "discovered":

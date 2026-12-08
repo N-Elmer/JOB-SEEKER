@@ -1,6 +1,6 @@
 // The Review page (T3): one job, the changes to the CV and letter (ticked and worded by the user),
 // the PDFs, what to check (match, flagged changes, fit, the answers a form may use), and the
-// user's decision. Approving comes with T4.
+// user's decision: approve (T4), snooze or reject.
 import { ApiClient, button, el, link, list, when } from "./common.js";
 
 const DAYS = [[1, "a day"], [3, "3 days"], [7, "a week"], [14, "2 weeks"]];
@@ -8,6 +8,7 @@ const STATE = {
   scored: "A match: no changes suggested yet.",
   tailored: "Suggestions are waiting: tick the changes you want, reword any of them, then make your CV and letter.",
   ready_for_review: "Your CV and letter are made. Check them, then decide.",
+  ready_to_fill: "Approved: the form may be filled with these files and your approved answers. Filling arrives with Phase 4.",
   rejected: "You rejected this job.",
 };
 const DOC = (s) => (s.doc === "cv" ? "CV" : "Letter");
@@ -88,11 +89,21 @@ class ReviewPage {
     if (j.state === "rejected" && last && last.reason) state.append(` Your reason: ${last.reason}.`);
     if (j.tailor.job === j.id) state.append(" The tailor agent is working on it now…");
     parts.push(state);
+    if (j.state === "ready_to_fill" && j.approval) {
+      parts.push(el("p", `You approved it ${when(j.approval.approved_at)}. Making the files again, unticking a change `
+        + "under To check, or changing an approved answer on the Profile page cancels the approval.", "muted"));
+    }
     if (j.state === "ready_for_review") {
       const left = t.unconfirmed.length;
       parts.push(el("p", left ? `${left} change${left > 1 ? "s say" : " says"} something your CV does not: confirm or `
-        + "remove each under To check before you approve." : "Every change that says something new is confirmed. "
-        + "Approving comes next (T4).", left ? "flag" : "muted"));
+        + "remove each under To check before you approve." : "Approve when the CV, the letter and the answers a form "
+        + "may use are right: the approval holds for exactly these.", left ? "flag" : "muted"));
+      const approve = button("Approve", () => this.act(approve, () => this.api.post(`/api/jobs/${j.id}/approve`),
+        "Approved. It is ready to fill."));
+      approve.disabled = left > 0;
+      const go = el("div", "", "row");
+      go.append(approve);
+      parts.push(go);
       const days = el("select");
       days.setAttribute("aria-label", "Snooze for");
       days.append(...DAYS.map(([d, text]) => new Option(text, d)));
@@ -102,7 +113,7 @@ class ReviewPage {
       row.append(snooze, "for", days);
       parts.push(row);
     }
-    if (["scored", "tailored", "ready_for_review", "snoozed"].includes(j.state)) {
+    if (["scored", "tailored", "ready_for_review", "snoozed", "ready_to_fill"].includes(j.state)) {
       const reason = Object.assign(el("input"), { type: "text", maxLength: 500, placeholder: "Why not? (helps later searches)" });
       reason.setAttribute("list", "reasons");
       reason.setAttribute("aria-label", "Why you reject this job");
@@ -153,7 +164,7 @@ class ReviewPage {
     });
     const save = button("Save what is true", () => this.act(save, () => this.api.post(`/api/jobs/${j.id}/confirm`,
       { confirm: ticks.filter((i) => i.checked).map((i) => Number(i.dataset.n)) }), "Saved."));
-    save.disabled = j.state !== "ready_for_review";
+    save.disabled = !["ready_for_review", "ready_to_fill"].includes(j.state);
     return [...out, el("p", "Not true? Untick it under Changes, or reword it, and make the files again.", "muted"),
             ...ticks.map((i) => i.parentNode), save];
   }
@@ -208,7 +219,7 @@ class ReviewPage {
   // T2's suggestions: none ticked until the user ticks them; each one's wording is the user's to change
   changes() {
     const j = this.job, t = j.tailoring, out = [];
-    const open = ["tailored", "ready_for_review"].includes(j.state);
+    const open = ["tailored", "ready_for_review", "ready_to_fill"].includes(j.state);
     if (t.note) out.push(el("p", t.note, "muted"));
     if (t.questions.length && open) out.push(this.questions());
     const picks = t.suggestions.map((s) => {
@@ -230,7 +241,8 @@ class ReviewPage {
     if (!picks.length) out.push(el("p", "No changes suggested.", "muted"));
     if (open && picks.length) {
       const all = button("Tick all", () => picks.forEach((p) => { p.tick.checked = true; }));
-      const make = button(t.accepted === null ? "Make CV and letter with the ticked changes" : "Make them again", () =>
+      const make = button(t.accepted === null ? "Make CV and letter with the ticked changes"
+        : j.state === "ready_to_fill" ? "Make them again (cancels your approval)" : "Make them again", () =>
         this.act(make, async () => {
           this.note("Making your CV and letter…");
           const chosen = picks.filter((p) => p.tick.checked);

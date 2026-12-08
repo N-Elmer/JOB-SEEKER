@@ -125,5 +125,7 @@ only). Private details in Settings: each replaced by a placeholder before any ta
 online AI and put back in its answer, checked live on both CLIs. 102 tests (14 live). Next: T3
 (review page). T3 done: the Review page (the job, what to check, the changes with the user's own
 wording, the PDFs, the answers a form may use), confirmations of flagged changes, Reject with a
-reason, Snooze with the scheduler waking it, every decision stored. 103 tests (14 live). Next: T4
-(approval tokens).
+reason, Snooze with the scheduler waking it, every decision stored. 103 tests (14 live). T4 done:
+Approve on the Review page once every flagged change is confirmed; the approval binds the files,
+the confirmations and the approved answers, carries the token the fill will need, and is voided
+by any change to them. 104 tests (14 live). Next: T5 (Telegram bot).
