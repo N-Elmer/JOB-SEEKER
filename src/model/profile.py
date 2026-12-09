@@ -14,6 +14,17 @@ SENSITIVE = ("work_authorisation", "visa_sponsorship", "salary_expectation", "no
 # job title words too common to say what a job is about
 COMMON = {"senior", "junior", "lead", "head", "principal", "staff", "intern", "the", "and", "for", "with", "remote"}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+# ponytail: the place tables, tuned on real postings; add a country's rows when its users lose jobs
+# to the way boards write places. Other names a country goes by:
+COUNTRY_NAMES = {"united arab emirates": ("uae", "u.a.e.", "u.a.e", "emirates"),
+                 "united kingdom": ("uk", "great britain", "england", "scotland", "wales"),
+                 "united states": ("usa", "u.s.", "us")}
+# its cities, so a search for the country keeps a job that names only the city
+CITIES = {"united arab emirates": ("dubai", "abu dhabi", "sharjah", "ajman", "ras al khaimah", "fujairah",
+                                   "umm al quwain", "al ain")}
+# the regions a remote job may be open to that include the country
+REGIONS = {"united arab emirates": ("middle east", "mena", "gcc", "gulf", "emea")}
+OPEN = ("anywhere", "worldwide", "world wide", "global")  # a remote job open to everyone
 
 
 def now() -> str:
@@ -49,16 +60,24 @@ class Search:
     id: int | None = None
 
     def fits_place(self, location: str | None, remote: bool | None) -> bool:
-        """The job is where this search looks: no location given, a part of one of its locations in
-        the job's (a city or a country), or remote when the search takes remote work. ponytail:
-        names as written, so "München" misses "Munich"; add aliases if good jobs are filtered."""
+        """The job is where this search looks: no location given, or one of its places (a city, a
+        country by any of its names, a city of a country it names) in the job's location. With
+        remote work wanted, also a remote job open to the whole world ("Remote", "Worldwide") or to
+        a region of a country it names ("Middle East"); a remote job tied to another place ("US
+        only") is not. ponytail: names as written, so "München" misses "Munich"; tables above."""
         place = (location or "").casefold()
         if not place.strip() or not self.locations:
             return True
-        if self.remote and (remote or any(w in place for w in ("remote", "anywhere", "worldwide"))):
-            return True
         parts = {p.strip().casefold() for loc in self.locations for p in loc.split(",") if p.strip()}
-        return any(re.search(rf"\b{re.escape(p)}\b", place) for p in parts)
+        countries = {c for c in COUNTRY_NAMES.keys() | CITIES.keys() | REGIONS.keys()
+                     if c in parts or parts & set(COUNTRY_NAMES.get(c, ()))}
+        words = parts | {w for c in countries for w in (c, *COUNTRY_NAMES.get(c, ()), *CITIES.get(c, ()))}
+        if any(_names(w, place) for w in words):
+            return True
+        if not (self.remote and (remote or "remote" in place or any(w in place for w in OPEN))):
+            return False
+        rest = re.sub(r"\b(remote|fully|100%|only|work from home)\b|[^\w%]", "", place)
+        return not rest or any(w in place for w in OPEN) or any(_names(r, place) for c in countries for r in REGIONS.get(c, ()))
 
     def fits_words(self, title: str, text: str) -> bool:
         """A word of its job titles in the job's title, or one of its keywords anywhere in the job."""
@@ -66,6 +85,10 @@ class Search:
         have = set(re.findall(r"\w{3,}", title.casefold()))
         body = f"{title}\n{text}".casefold()
         return bool(words & have) or any(re.search(rf"\b{re.escape(k.casefold())}\b", body) for k in self.keywords if k.strip())
+
+
+def _names(word: str, place: str) -> bool:
+    return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", place) is not None
 
 
 @dataclass

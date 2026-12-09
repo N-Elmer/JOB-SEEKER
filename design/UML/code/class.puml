@@ -237,6 +237,10 @@ package "src/agent/tools" {
   class JobicySource
   class JobTechSource
   class DubaiCareersSource
+  class GulfJobsSource
+  class MichaelPageSource
+  class WeWorkRemotelySource
+  class WorkingNomadsSource
   class OracleSource
   class TeamtailorSource
   class CareersPageSource {
@@ -397,6 +401,10 @@ JobSource <|-- HimalayasSource
 JobSource <|-- JobicySource
 JobSource <|-- JobTechSource
 JobSource <|-- DubaiCareersSource
+JobSource <|-- GulfJobsSource
+JobSource <|-- MichaelPageSource
+JobSource <|-- WeWorkRemotelySource
+JobSource <|-- WorkingNomadsSource
 JobSource <|-- OracleSource
 JobSource <|-- TeamtailorSource
 JobIntake --> JobSource : describe(new posting)

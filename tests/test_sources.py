@@ -13,8 +13,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from src.agent.tools.sources.ats import ATS, AshbySource, GreenhouseSource, LeverSource, OracleSource, TeamtailorSource, WorkableSource
-from src.agent.tools.sources.boards import (BOARDS, ArbeitnowSource, DubaiCareersSource, HimalayasSource, JobicySource,
-                                            JobTechSource, RemoteOkSource, RemotiveSource)
+from src.agent.tools.sources.boards import (BOARDS, ArbeitnowSource, DubaiCareersSource, GulfJobsSource, HimalayasSource,
+                                            JobicySource, JobTechSource, MichaelPageSource, RemoteOkSource, RemotiveSource,
+                                            WeWorkRemotelySource, WorkingNomadsSource)
 from src.agent.tools.sources.fetcher import Fetcher, FetchError
 from src.agent.tools.sources.job_source import html_to_text
 from src.database.database import Database
@@ -137,7 +138,21 @@ PAYLOADS = {  # each source's own shape, with invented content
         "publication_date": "2026-12-01T09:00:00", "description": {"text": "Build invented & tested services."}}]},
     "/jc": {"jobs": [{"id": 9, "url": "https://jobicy.com/jobs/9-x", "jobTitle": "SRE", "companyName": "Example Corp", "jobGeo": "Anywhere",
                       "pubDate": "2026-12-03T00:00:00+00:00", "jobDescription": DESC}]},
+    "/ww": ('<?xml version="1.0"?><rss><channel><item><title>Example Corp: Backend developer</title><region>Anywhere in the World</region>'
+            '<pubDate>Wed, 09 Dec 2026 00:40:20 +0000</pubDate><guid>https://weworkremotely.com/remote-jobs/example-1</guid>'
+            '<link>https://weworkremotely.com/remote-jobs/example-1?utm_source=rss</link><description>'
+            + DESC.replace("&", "&amp;").replace("<", "&lt;") + '</description></item></channel></rss>'),
+    "/wn": [{"url": "https://www.workingnomads.com/job/go/1/", "title": "Support lead", "company_name": "Example Corp",
+             "location": "Global", "pub_date": "2026-12-08T13:28:45-05:00", "description": DESC}],
 }
+GULF = ('<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><channel><country>UAE</country>{}</channel></feed>')
+GULF_ITEM = ('<item><title><![CDATA[Site supervisor]]></title><link rel="alternate" href="https://www.gulfjobs.com/job/site-supervisor-'
+             '97191?utm_source=gulfjobs" /><description type="html"><![CDATA[' + DESC + ']]></description><country>UAE</country>'
+             '<city> Example City </city><posted_date>2026-11-21</posted_date></item>')
+PAGE_TILE = ('<li class="views-row"><div class="job-title"><h3><a href="/job-detail/data-engineer/ref/jn-1" rel="bookmark">Data '
+             '&amp; AI engineer</a></h3></div><div class="job-properties"><div class="job-location"><i class="fal"></i> Dubai</div>'
+             '</div><div class="job-summary"><div class="job_advert__job-summary-text"><p>Lead invented pipelines.</p></div></div>'
+             '</li>')
 
 
 class AdapterTest(FakeServer):
@@ -163,7 +178,12 @@ class AdapterTest(FakeServer):
                                                                  "Example Corp", "Exampleland", True)),
                  (JobicySource, "/jc", "", ("9", "https://jobicy.com/jobs/9-x", "SRE", "Example Corp", "Anywhere", True)),
                  (JobTechSource, "/jt?", "backend developer", ("31", "https://arbetsformedlingen.se/platsbanken/annonser/31",
-                                                              "Backend developer", "Example AB", "Example City, Example County, Exampleland", True))]
+                                                              "Backend developer", "Example AB", "Example City, Example County, Exampleland", True)),
+                 (WeWorkRemotelySource, "/ww", "", ("https://weworkremotely.com/remote-jobs/example-1",
+                                                    "https://weworkremotely.com/remote-jobs/example-1", "Backend developer",
+                                                    "Example Corp", "Anywhere in the World", True)),
+                 (WorkingNomadsSource, "/wn", "", ("https://www.workingnomads.com/job/go/1/", "https://www.workingnomads.com/job/go/1/",
+                                                   "Support lead", "Example Corp", "Global", True))]
         for cls, api, board, want in cases:
             with self.subTest(cls.name):
                 postings = self.source(cls, api).fetch(board)
@@ -237,6 +257,30 @@ class AdapterTest(FakeServer):
         self.assertEqual(d.company, "Example Authority")
         self.assertEqual(d.description, "Open to: UAE nationals only\n\nBuild invented & tested services.")
 
+    def test_gulf_boards(self):
+        """GulfJobs: one Atom-namespaced feed per Gulf country. Michael Page: listing pages, then each
+        new job's JobPosting data."""
+        Fake.routes = {f"/gj-{c}": (200, GULF.format(GULF_ITEM if c == "uae" else "")) for c in GulfJobsSource.countries}
+        gj = GulfJobsSource(Fetcher(interval=0))
+        gj.api = self.base + "/gj-{country}"
+        [p] = gj.fetch()
+        self.assertEqual((p.external_id, p.url, p.title, p.location, p.posted_at),
+                         ("97191", "https://www.gulfjobs.com/job/site-supervisor-97191", "Site supervisor", "Example City, UAE", "2026-11-21"))
+        self.assertIn("Build invented & tested services.", p.description)
+        job = {"@context": "http://schema.org/", "@type": "JobPosting", "title": "Data engineer", "datePosted": "2026-12-01",
+               "description": "<p>Build invented\n&amp; tested services.</p>"}
+        Fake.routes = {"/mp?page=0": (200, "<ul>" + PAGE_TILE + "</ul>"),
+                       "/job-detail/data-engineer/ref/jn-1": (200, '<script type="application/ld+json">'
+                                                                    + json.dumps(job).replace("\\n", "\n") + "</script>")}
+        mp = MichaelPageSource(Fetcher(interval=0))
+        mp.site, mp.api = self.base, self.base + "/mp?page={page}"
+        [p] = mp.fetch()
+        self.assertEqual((p.external_id, p.url, p.title, p.company, p.location, p.description),
+                         ("jn-1", self.base + "/job-detail/data-engineer/ref/jn-1", "Data & AI engineer", None, "Dubai",
+                          "Lead invented pipelines."))
+        d = mp.describe(p)
+        self.assertEqual((d.posted_at, d.description), ("2026-12-01", "Build invented\n& tested services."))
+
     def test_register_keeps_the_users_switch(self):
         db = Database(Paths(Path(self.tmp.name) / "data").create().db).migrate()
         reg = SourceRepository(db)
@@ -244,7 +288,8 @@ class AdapterTest(FakeServer):
         reg.sync(sources)
         rows = {r["name"]: r for r in reg.all()}
         self.assertEqual(set(rows), {"greenhouse", "lever", "ashby", "workable", "oracle", "teamtailor", "remotive", "arbeitnow",
-                                     "remoteok", "himalayas", "jobicy", "jobtech", "dubaicareers"})
+                                     "remoteok", "himalayas", "jobicy", "jobtech", "dubaicareers", "gulfjobs", "michaelpage",
+                                 "weworkremotely", "workingnomads"})
         self.assertTrue(all(r["terms_url"].startswith("https://") and r["terms_checked_on"] and r["enabled"] for r in rows.values()))
         self.assertTrue(all(rows[n]["attribution"] for n in ("remotive", "arbeitnow", "remoteok", "himalayas", "jobicy", "jobtech", "dubaicareers")))
         self.assertTrue(reg.set_enabled("remoteok", False))

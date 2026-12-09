@@ -27,7 +27,8 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
 - **Searches by itself, on a schedule,** in the job boards of companies you choose (Greenhouse,
   Lever, Ashby, Workable, Oracle Recruiting Cloud, Teamtailor, or their own career sites) and in
   public job boards with open feeds (Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, JobTech,
-  Dubai Careers). Only sources whose terms and robots.txt do
+  We Work Remotely, Working Nomads, and for the Gulf: Dubai Careers, GulfJobs, Michael Page UAE).
+  Only sources whose terms and robots.txt do
   not forbid automated access and that need no account or key: no LinkedIn, Indeed or Glassdoor.
 - **Scores each match** with its reasons and your gaps, and flags ghost and scam postings.
 - **Suggests, never surprises.** For each good match it suggests small rewordings of your CV and of

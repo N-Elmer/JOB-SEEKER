@@ -1115,6 +1115,13 @@ does nothing visible (it hands over to the invisible instance). So, around each 
   each new job with one more request (`JobSource.describe`, called once by the intake). Out: the
   federal portal, Bayt, Naukrigulf, Drjobpro, RemoteDXB (terms or robots.txt say no); TAMM and
   Nafis (account). Details in the [reference](../reference/README.md#job-data-in-the-uae-2026-12-05).
+- 2026-12-09, after the user's UAE searches dropped 1392 of 1403 jobs (the boards carry almost no
+  UAE jobs): GulfJobs (its XML feeds), Michael Page UAE (listings, then each job's JSON-LD), We Work
+  Remotely (RSS) and Working Nomads (API) join; Workday and Phenom wait (unclear terms). The place
+  rule now knows a country's other names and cities ("UAE", "Abu Dhabi" for "United Arab
+  Emirates"), and with remote work wanted keeps a remote job only when it is open worldwide, to a
+  region that includes the user's country ("Middle East", "GCC", "EMEA") or names it; "US only"
+  no longer passes. On the user's 1392 dropped jobs: 0 more kept with remote off, 27 with it on.
 - 2026-11-30: mail is settled by header rules, then local signals through Ollama for everything
   the rules cannot settle; the cloud AI sees a job-related message only by the user's setting
   (contract 5). Ollama is optional; without it, header rules only.

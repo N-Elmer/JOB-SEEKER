@@ -128,4 +128,7 @@ wording, the PDFs, the answers a form may use), confirmations of flagged changes
 reason, Snooze with the scheduler waking it, every decision stored. 103 tests (14 live). T4 done:
 Approve on the Review page once every flagged change is confirmed; the approval binds the files,
 the confirmations and the approved answers, carries the token the fill will need, and is voided
-by any change to them. 104 tests (14 live). Next: T5 (Telegram bot).
+by any change to them. 104 tests (14 live). UAE coverage: four more boards (GulfJobs, Michael Page
+UAE, We Work Remotely, Working Nomads) and a place rule that knows a country's other names and
+cities and keeps only remote jobs open to the user's region. 105 tests (14 live). Next: T5
+(Telegram bot).

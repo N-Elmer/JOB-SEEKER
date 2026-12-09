@@ -60,9 +60,18 @@ class NormaliseTest(unittest.TestCase):
     def test_search_rules(self):
         s = Search(["Backend developer"], ["Python"], ["Example City, Exampleland"], remote=True)
         self.assertTrue(s.fits_place("Other City, Exampleland", None))  # the country matches
-        self.assertTrue(s.fits_place("Remote", None) and s.fits_place("Far City", True) and s.fits_place(None, None))
+        self.assertTrue(s.fits_place("Remote", None) and s.fits_place("Worldwide", True) and s.fits_place(None, None))
         self.assertFalse(s.fits_place("Far City, Farland", None))
-        self.assertFalse(Search(["x"], locations=["Example City"]).fits_place("Far City", True))  # remote not wanted
+        self.assertFalse(s.fits_place("Far City", True) or s.fits_place("Remote - Farland only", True))  # tied elsewhere
+        self.assertFalse(Search(["x"], locations=["Example City"]).fits_place("Worldwide", True))  # remote not wanted
+        uae = Search(["x"], locations=["United Arab Emirates"], remote=True)
+        for place in ("Abu Dhabi", "Dubai - UAE", "Sharjah, U.A.E.", "Belgium, United Arab Emirates", "Middle East",
+                      "Remote (GCC)", "EMEA", "Anywhere"):
+            self.assertTrue(uae.fits_place(place, True), place)
+        for place in ("US Only", "United States", "Europe", "Canada Only", "Remote - USA"):
+            self.assertFalse(uae.fits_place(place, True), place)
+        self.assertFalse(Search(["x"], locations=["Dubai"]).fits_place("Abu Dhabi", False))  # a city is only that city
+        self.assertTrue(Search(["x"], locations=["UAE"]).fits_place("Al Ain, United Arab Emirates", False))
         self.assertTrue(s.fits_words("Senior Backend Engineer", ""))
         self.assertTrue(s.fits_words("Engineer", "We use Python."))
         self.assertFalse(s.fits_words("Senior Nurse", "Care for patients."))  # "senior" says nothing

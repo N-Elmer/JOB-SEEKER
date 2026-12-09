@@ -57,6 +57,21 @@ and Dubizzle have no feed. Live: Dubai Careers 22 jobs for one job title (each d
 characters each); one group's Teamtailor feed 100 jobs; the finder found both employers' feeds from
 their own websites.
 
+Second pass (2026-12-09, after the user's location filter dropped 1392 of 1403 jobs: the boards in
+use carry almost no UAE jobs). Each candidate's terms and robots.txt were read; an explicit no
+keeps it out even where the endpoint is open. Added: GulfJobs' published XML feeds (one per Gulf
+country; robots.txt empty; about 100 recent UAE jobs, mostly trade and small business), Michael
+Page UAE (personal use; robots.txt allows the listings and job pages; 135 professional roles, each
+page with JobPosting JSON-LD), We Work Remotely's RSS ("anyone can use the feed" with attribution;
+about 70 of 100 open worldwide) and Working Nomads' open API. Out: Bayt, NaukriGulf, Dubizzle, Hays,
+Dr.Job, Jobspresso, NoDesk, Wellfound, Arc (terms forbid scraping or robots), SmartRecruiters' API
+(robots.txt allows only LinkedIn's bot), GulfTalent and Robert Walters (bot walls; GulfTalent's
+robots.txt blocks search), foundit Gulf (crawling only for a "bonafide purpose"). Not yet, by
+choice: Workday's `/wday/cxs` (Workday's site terms forbid scraping its "Sites"; whether customer
+career sites are covered is unclear), Phenom career sites (ADNOC, Majid Al Futtaim, G42, e&; keyless
+JSON, but each employer's own terms govern and could not be read), Zoho Recruit and Personio
+(allowed, per company, once the user watches such a company).
+
 ## Company careers pages (D2)
 
 What the finder does with what the user typed, stopping at the first board it sees:
