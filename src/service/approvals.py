@@ -1,16 +1,19 @@
 """Approvals (T4): the user approves a job ready for review once its files are made and every
 flagged change is confirmed; the job is then ready to fill. An approval no longer valid for the
 job's files, confirmations and approved answers is voided and its job goes back to ready for
-review. ponytail: the check runs whenever approvals are read (the review page, the Inbox, a fill's
+review. Reject and snooze, the user's other two answers to a job, live here too, so the app and
+Telegram (T5) share them. ponytail: the check runs whenever approvals are read (the review page, the Inbox, a fill's
 start), so no edit path has to remember to void; a notification on voiding if users miss it."""
 
 from __future__ import annotations
 
 import hmac
+from datetime import datetime, timedelta, timezone
 
 from src.database.job_repository import JobRepository
 from src.database.profile_repository import ProfileRepository
 from src.model.approval import Approval, answers_hash
+from src.model.job import Job
 
 
 class ApprovalError(ValueError):
@@ -34,6 +37,26 @@ class Approvals:
         a = Approval(job.id, t.id, t.content_hash, answers_hash(self.profiles.answers()), channel)
         job.approve()
         return self.jobs.save_approval(job, a)
+
+    def reject(self, job_id: int, reason: str | None = None) -> Job:
+        """Not for the user; the reason is kept for learning (T6)."""
+        job = self._job(job_id)
+        job.reject()
+        self.jobs.decide(job, "reject", (reason or "").strip() or None)
+        return job
+
+    def snooze(self, job_id: int, days: int) -> Job:
+        """Back for review after some days (the scheduler wakes it and says so)."""
+        job = self._job(job_id)
+        job.snooze((datetime.now(timezone.utc) + timedelta(days=days)).isoformat(timespec="seconds"))
+        self.jobs.decide(job, "snooze", f"{days} days")
+        return job
+
+    def _job(self, job_id: int) -> Job:
+        job = next(iter(self.jobs.get([job_id])), None)
+        if job is None:
+            raise ApprovalError("that job is not there any more")
+        return job
 
     def current(self, job_id: int) -> Approval | None:
         """The job's approval, if it is still valid."""

@@ -91,12 +91,17 @@ you may reword), your CV and letter as PDFs, and the answers a form may use. A c
 something your CV does not waits until you confirm it is true; you can reject the job with a
 reason or snooze it for a few days (T3). When all is right you approve it: the approval holds
 for exactly those files and the answers you approved, and any later change to them cancels it, so
-nothing is ever filled in with something you did not see (T4). Next: Telegram (T5).
+nothing is ever filled in with something you did not see (T4). New matches, questions and
+problems reach you on the desktop, in Telegram and by email, as you choose in Settings: in
+Telegram you can approve, reject (saying why) or snooze a job and answer the agent's questions by
+replying; email brings a daily digest. Your private details are blanked in what Telegram and email
+carry, and the bot token and app password stay in your system keyring (T5).
 
 ## Requirements
 
 Linux with a system tray (GNOME needs the AppIndicator extension) and the system's Python GTK
-bindings (`python3-gi`, installed with GNOME), Python 3.12, Google Chrome,
+bindings (`python3-gi`, installed with GNOME) with libsecret (`gir1.2-secret-1`, for the
+keyring; installed with GNOME), Python 3.12, Google Chrome,
 LibreOffice, `pdftotext` (poppler-utils, installed with GNOME), the fonts your CV and letter use
 (the Profile page names any the PDF would replace; for Word's fonts:
 `sudo apt install ttf-mscorefonts-installer fonts-crosextra-carlito fonts-crosextra-caladea`),

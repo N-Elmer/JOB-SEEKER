@@ -130,5 +130,9 @@ Approve on the Review page once every flagged change is confirmed; the approval 
 the confirmations and the approved answers, carries the token the fill will need, and is voided
 by any change to them. 104 tests (14 live). UAE coverage: four more boards (GulfJobs, Michael Page
 UAE, We Work Remotely, Working Nomads) and a place rule that knows a country's other names and
-cities and keeps only remote jobs open to the user's region. 105 tests (14 live). Next: T5
-(Telegram bot).
+cities and keeps only remote jobs open to the user's region. 105 tests (14 live). T5 done: notifications
+on three channels (desktop, Telegram, email) through one center that blanks private details for
+Telegram and email; the Telegram bot pairs with a one-time code, ignores other chats, offers
+Approve, Reject (with a reason) and Snooze under a job through the same Approvals service, and
+takes replies to the agent's questions; email sends a test mail first and a daily digest; tokens
+and passwords in the system keyring. 110 tests (14 live). Next: T6 (learning from decisions).

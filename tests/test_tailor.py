@@ -234,7 +234,7 @@ class TailorApi(unittest.TestCase):
         res = self.post("snooze", {"days": 3})
         self.assertEqual((res.status_code, res.json["state"]), (200, "snoozed"))
         told = []
-        self.seeker.scheduler.notify = lambda title, body: told.append(title)
+        self.seeker.scheduler.notify = lambda title, body, **_: told.append(title)
         self.seeker.scheduler.wake()
         self.assertEqual((self.state(), told), ("snoozed", []))  # not yet
         job = self.seeker.jobs.get([self.job.id])[0]

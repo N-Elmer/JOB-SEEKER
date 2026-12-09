@@ -26,6 +26,7 @@ from src.database.source_repository import SourceRepository
 from src.model.profile import now
 from src.service.intake import JobIntake
 from src.service.matcher import Matcher, MatchError
+from src.service.notify import NotificationCenter, ago
 from src.service.tailor import Tailor, TailorError
 from src.service.watchlist import Watchlist
 
@@ -38,20 +39,16 @@ LAST, READS = "search_last", "source_reads"  # settings keys: the last round's s
 log = logging.getLogger("job_seeker.scheduler")
 
 
-def _ago(stamp: str | None) -> timedelta:
-    return datetime.now(timezone.utc) - datetime.fromisoformat(stamp) if stamp else timedelta.max
-
-
 class Scheduler:
     def __init__(self, sources: dict[str, JobSource], register: SourceRepository, watchlist: Watchlist,
                  intake: JobIntake, jobs: JobRepository, matcher: Matcher, tailor: Tailor, harness: Harness,
                  profiles: ProfileRepository,
-                 settings: SettingsRepository, notify: Callable[[str, str], None] = lambda title, body: None,
-                 on_change: Callable[[], None] = lambda: None):
-        """`notify(title, body)` tells the user (desktop); `on_change` hears a round start and end (the tray's label)."""
+                 settings: SettingsRepository, notices: NotificationCenter, on_change: Callable[[], None] = lambda: None):
+        """`notices` tell the user (desktop, Telegram, email; T5); `on_change` hears a round start and end
+        (the tray's label)."""
         self.sources, self.register, self.watchlist, self.intake, self.jobs = sources, register, watchlist, intake, jobs
         self.matcher, self.tailor, self.harness, self.profiles, self.settings = matcher, tailor, harness, profiles, settings
-        self.notify, self.on_change = notify, on_change
+        self.notices, self.notify, self.on_change = notices, notices.notify, on_change
         self.status: dict = {"running": False, "started": None, "finished": None, "background": None,
                              "reads": [], "matched": None, "tailored": None, "note": None, "error": None}
         self._lock = threading.Lock()  # one round at a time
@@ -80,6 +77,7 @@ class Scheduler:
     def _loop(self) -> None:
         while True:
             self.wake()
+            self.notices.tick()
             if self.due() and not self.harness.held(budget=False) and self._lock.acquire(blocking=False):
                 self._round(background=True)
             if self._stop.wait(EVERY):
@@ -93,7 +91,7 @@ class Scheduler:
         if jobs:
             self.jobs.save(jobs)
             self.notify(f"{len(jobs)} snoozed job{'s are' if len(jobs) != 1 else ' is'} back for review",
-                        "Open the Inbox to review them.")
+                        "Open the Inbox to review them.", kind="snoozed", jobs=jobs)
 
     def search_now(self) -> bool:
         """A round the user asked for, in a thread; False when one is running already."""
@@ -129,7 +127,7 @@ class Scheduler:
     def _read(self, key: str, what: str, hours: float, work: Callable[[], dict]) -> None:
         """One read, unless this source was read less than `hours` ago; a broken source ends only its own read."""
         reads = self.settings.get(READS, {})
-        if _ago(reads.get(key)) < timedelta(hours=hours):
+        if ago(reads.get(key)) < timedelta(hours=hours):
             self.status["reads"].append({"what": what, "skipped": f"read less than {hours:g} hours ago"})
             return
         try:
@@ -187,7 +185,7 @@ class Scheduler:
 
     def _tailor(self, background: bool) -> dict:
         """The best new matches get suggestions for the CV and letter (T2), one at a time; nothing is applied."""
-        total = {"done": 0, "stopped": None, "held": False, "failed": False}
+        total = {"done": 0, "stopped": None, "held": False, "failed": False, "jobs": []}
         for job in self.tailor.waiting(TAILORS):
             try:
                 self.tailor.start(job.id, background)
@@ -201,6 +199,12 @@ class Scheduler:
                 total.update(stopped=last["error"] if last else "the app is closing", failed=bool(last and last["error"]))
                 break
             total["done"] += 1
+            total["jobs"].append(job.id)
+            t = self.jobs.tailorings([job.id]).get(job.id)
+            if background and t and t.questions:  # the user started the others, on the Review page
+                self.notify(f"{len(t.questions)} question{'s' if len(t.questions) != 1 else ''} about {job.title}",
+                            "Your answers make better suggestions.", kind="question",
+                            jobs=self.jobs.get([job.id]), questions=[q["question"] for q in t.questions])
         return total
 
     def _wait(self, run: int) -> dict | None:
@@ -215,16 +219,17 @@ class Scheduler:
         return None
 
     def _tell(self) -> None:
-        """Desktop notifications: new matches and CV suggestions (one per round), a failed round, batch or
+        """Notifications: new matches and CV suggestions (one per round), a failed round, batch or
         tailoring, the budget used up."""
         s, m, t = self.status, self.status["matched"] or {}, self.status["tailored"] or {}
         news = ([f"{m['scored']} new job match{'es' if m['scored'] != 1 else ''}"] if m.get("scored") else []) + \
             ([f"suggestions for {t['done']} CV{'s' if t['done'] != 1 else ''} to review"] if t.get("done") else [])
         if news:
-            self.notify("; ".join(news), "Open the Inbox to review them.")
+            self.notify("; ".join(news), "Open the Inbox to review them.", kind="matches",
+                        jobs=self.jobs.get(t.get("jobs", [])))
         if s["error"] or m.get("failed") or t.get("failed"):
             self.notify("The job search failed", s["error"] or (f"Scoring jobs failed: {m['stopped']}" if m.get("failed")
-                                                                else f"Tailoring a CV failed: {t['stopped']}"))
+                                                                else f"Tailoring a CV failed: {t['stopped']}"), kind="failed")
         elif m.get("held") and s["background"]:
             self.notify("Matching paused for today", f"{m['stopped']}. Jobs found wait for the next round, "
-                        "or use Search now.")
+                        "or use Search now.", kind="failed")

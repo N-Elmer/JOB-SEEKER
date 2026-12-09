@@ -200,6 +200,8 @@ package "src/agent/harness" {
     +current(job): Approval or None
     +valid(job, token): Approval or None
     +sweep(): void what no longer holds
+    +reject(job, reason)
+    +snooze(job, days)
   }
 }
 
@@ -301,16 +303,31 @@ package "src/service" {
     +enabled(): bool
     +set(on)
   }
-  class NotificationCenter
+  class NotificationCenter {
+    +notify(title, body, kind, jobs, questions)
+    +tick(): the email digest
+    +blank(note): private details out
+  }
   abstract class Notifier {
-    +send(event)
+    +remote: bool
+    +ready(): bool
+    +send(note)
+    +tick()
   }
-  class DesktopNotifier {
-    +notify(title, body)
+  class DesktopNotifier
+  class EmailNotifier {
+    +save(account, password): test mail first
+    +remove()
   }
-  class TelegramNotifier
-  class EmailNotifier
-  class TelegramBot
+  class TelegramBot {
+    +connect(token): pairing code
+    +disconnect()
+    +poll(offset)
+    +handle(update): pair, buttons, replies
+  }
+  class Keyring {
+    +get(key) / set(key, value) / delete(key)
+  }
   class MailWatcher {
     +check()
   }
@@ -432,7 +449,7 @@ Tailor ..> Tailoring
 ApiBlueprint --> Tailor
 Scheduler --> Harness : held()
 Scheduler --> SettingsRepository : last round, last reads
-Scheduler ..> DesktopNotifier : notify (through JobSeeker)
+Scheduler --> NotificationCenter : notify, tick
 ApiBlueprint --> Scheduler : Search now
 Tray ..> Scheduler : Search now
 Watchlist --> CompanyRepository
@@ -459,8 +476,11 @@ CareersFinder --> Fetcher
 CompanyRepository ..> Company
 ApiBlueprint --> Watchlist
 Notifier <|-- DesktopNotifier
-Notifier <|-- TelegramNotifier
+Notifier <|-- TelegramBot
 Notifier <|-- EmailNotifier
+TelegramBot --> Keyring : bot token
+EmailNotifier --> Keyring : app password
+TelegramBot --> Tailor : answers round
 
 JobSeeker *-- Database
 JobSeeker *-- Paths

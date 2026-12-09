@@ -53,6 +53,8 @@ from src.service.tailor import Tailor
 from src.service.tray import DesktopNotifier, Tray, claim_name, session_bus
 from src.service.intake import JobIntake
 from src.service.matcher import Matcher
+from src.service.notify import EmailNotifier, Keyring, NotificationCenter
+from src.service.telegram import TelegramBot
 from src.service.watchlist import Watchlist
 
 HOST = "127.0.0.1"
@@ -63,7 +65,8 @@ log = logging.getLogger("job_seeker")
 
 
 class JobSeeker:
-    def __init__(self, paths: Paths, port: int = 8765, autostart: Autostart | None = None):
+    def __init__(self, paths: Paths, port: int = 8765, autostart: Autostart | None = None, keyring: Keyring | None = None):
+        """`autostart` and `keyring` stand in for the user's real ones in tests."""
         self.paths = paths.create()
         self.port = port
         self.address = f"http://{HOST}:{port}/"
@@ -92,9 +95,14 @@ class JobSeeker:
         self.matcher = Matcher(self.harness, self.jobs, self.profiles)
         self.tailor = Tailor(self.harness, self.jobs, self.profiles, self.office, self.paths)
         self.approvals = Approvals(self.jobs, self.profiles)
-        self._notifier: DesktopNotifier | None = None
+        self.keyring = keyring if keyring is not None else Keyring(str(self.paths.data))
+        self.notices = NotificationCenter(self.settings)
+        self.telegram = TelegramBot(self.settings, self.keyring, self.approvals, self.tailor, self.jobs)
+        self.email = EmailNotifier(self.settings, self.keyring)
+        self.notices.add(self.telegram)
+        self.notices.add(self.email)
         self.scheduler = Scheduler(self.sources, self.source_register, self.watchlist, self.intake, self.jobs, self.matcher,
-                                   self.tailor, self.harness, self.profiles, self.settings, self._notify, self._settings_changed)
+                                   self.tailor, self.harness, self.profiles, self.settings, self.notices, self._settings_changed)
         self.app = self._flask()
         self._server = None
         self._tray: Tray | None = None
@@ -106,7 +114,8 @@ class JobSeeker:
         app.before_request(self._guard)
         app.register_blueprint(ApiBlueprint(self.harness, self.hub, self.autostart, self.onboarding, self.ollama,
                                             self.source_register, self.watchlist, self.jobs, self.matcher,
-                                            self.tailor, self.approvals, self.scheduler, self._settings_changed).blueprint)
+                                            self.tailor, self.approvals, self.scheduler, self.telegram, self.email,
+                                            self._settings_changed).blueprint)
         app.register_blueprint(ProfileController(self.token, self.profiles).blueprint)
         app.register_blueprint(ConsoleController(self.token, self.settings).blueprint)
         app.register_blueprint(CompaniesController(self.token).blueprint)
@@ -139,20 +148,23 @@ class JobSeeker:
             if bus:
                 self.thunderbird = Thunderbird.find()
                 self._tray = Tray(bus, self._menu, ICON)
-                self._notifier = DesktopNotifier(bus, ICON, lambda: webbrowser.open(self.address + "inbox"))
+                self.notices.add(DesktopNotifier(bus, ICON, lambda: webbrowser.open(self.address + "inbox")))
                 threading.Thread(target=self._server.serve_forever, daemon=True, name="web").start()
                 self.scheduler.start()
+                self.telegram.start()
                 if not minimized:
                     webbrowser.open(self.address)
                 self._tray.run()
                 self._server.shutdown()
             else:
                 self.scheduler.start()
+                self.telegram.start()
                 self._server.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
             self.scheduler.stop()
+            self.telegram.stop()
             for run_id in self.harness.active():  # no CLI outlives the app
                 self.harness.cancel(run_id)
             self._server.server_close()
@@ -174,10 +186,6 @@ class JobSeeker:
     def _toggle_pause(self) -> None:
         self.settings.set("paused", not self.settings.preference("paused"))
         self._settings_changed()
-
-    def _notify(self, title: str, body: str) -> None:
-        if self._notifier:
-            self._notifier.notify(title, body)
 
     def _settings_changed(self) -> None:
         if self._tray:

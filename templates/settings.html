@@ -44,6 +44,36 @@
     <div class="actions"><button type="submit">Save background work</button></div>
   </form>
 
+  <form id="telegram" aria-labelledby="telegram-title">
+    <h2 id="telegram-title">Telegram</h2>
+    <p class="hint">News on your phone, with buttons to approve, reject or snooze a job, and the agent's
+      questions to answer by replying. In Telegram, ask BotFather for a new bot (/newbot) and paste
+      its token here; it is kept in your system keyring. The bot never fills or sends an application,
+      and your private details are blanked in what it sends.</p>
+    <p class="hint" id="telegram-state" role="status"></p>
+    <label>Bot token <input type="password" name="token" autocomplete="off" spellcheck="false"
+      placeholder="123456:ABC-your-bot-token"></label>
+    <div class="actions"><button type="button" id="telegram-off" hidden>Disconnect</button>
+      <button type="button" id="telegram-code" hidden>New pairing code</button>
+      <button type="submit">Connect</button></div>
+  </form>
+
+  <form id="email" aria-labelledby="email-title">
+    <h2 id="email-title">Email</h2>
+    <p class="hint">A daily digest of new matches and snoozed jobs back for review, sent to your own
+      address through your mail provider's SMTP server. Use an app password (made in your mail
+      account's security settings), never your main password; it is kept in your system keyring.
+      Saving sends a test mail first. Your private details are blanked in what it sends.</p>
+    <label>SMTP server <input name="host" placeholder="smtp.example.com" required></label>
+    <label>Port <select name="port"><option>465</option><option selected>587</option>
+      <option>2525</option><option>25</option></select></label>
+    <label>Your address (to sign in) <input type="email" name="user" placeholder="you@example.com" required></label>
+    <label>Send to <input type="email" name="to" placeholder="you@example.com" required></label>
+    <label>App password <input type="password" name="password" autocomplete="off"></label>
+    <div class="actions"><button type="button" id="email-off" hidden>Remove</button>
+      <button type="submit">Save and send a test mail</button></div>
+  </form>
+
   <form id="sources" aria-labelledby="sources-title">
     <h2 id="sources-title">Job sources</h2>
     <p class="hint">Only sources whose terms and robots.txt do not forbid automated access, and that

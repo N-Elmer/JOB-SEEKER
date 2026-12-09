@@ -73,7 +73,8 @@ class CvDocumentTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.master = Path(self.tmp.name) / "master.docx"
-        self.master.write_bytes(invented_cv())
+        self.original = invented_cv()
+        self.master.write_bytes(self.original)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -112,7 +113,7 @@ class CvDocumentTest(unittest.TestCase):
         self.assertNotIn("Fallback", xml)  # the text box's stale copy went with the edit
         self.assertNotIn("w:del", xml)
         self.assertNotIn("w:ins ", xml)
-        self.assertEqual(self.master.read_bytes(), invented_cv())  # the master is never written
+        self.assertEqual(self.master.read_bytes(), self.original)  # the master is never written
 
     def test_refuses(self):
         cv = CvDocument(self.master)

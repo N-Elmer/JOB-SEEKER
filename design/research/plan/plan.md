@@ -85,7 +85,7 @@ src/
                                MailLogController, MailLabController, ConsoleController,
                                SettingsController
   service/                     Onboarding, EventHub, Scheduler, Tray, Autostart, NotificationCenter with Notifier (abstract)
-                               -> DesktopNotifier, TelegramNotifier, EmailNotifier; TelegramBot;
+                               -> DesktopNotifier, TelegramBot (it is the Telegram notifier), EmailNotifier; Keyring;
                                MailWatcher (runs the mail pipeline on schedule)
   agent/
     LLM/                       Engine (abstract) -> ClaudeEngine, CodexEngine; EngineCatalog (installed
@@ -1035,8 +1035,32 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       invented data: refused before files and with an unconfirmed change, approved once, the
       token checked, voided by a reworded answer, a withdrawn answer, an unticked change and new
       files (each time back to ready for review), void when rejected.
-- [ ] T5 Telegram bot: pairing, notifications, inline buttons, replies to agent questions;
+- [x] T5 Telegram bot: pairing, notifications, inline buttons, replies to agent questions;
       email notifications (SMTP app password in the keyring).
+      Done 2026-12-09. `NotificationCenter` (src/service/notify.py) sends each event (kind:
+      matches, snoozed, question, failed) to every channel set up: `DesktopNotifier` (tray.py),
+      `TelegramBot` (src/service/telegram.py) and `EmailNotifier`, all on the abstract `Notifier`.
+      Telegram and email leave the computer, so each private detail from Settings is blanked
+      ("[private]") in what they get. `Keyring` keeps the bot token and the SMTP app password in
+      GNOME Keyring through libsecret, over the system's GTK bindings (no new dependency); its
+      entries carry the data folder, so two installs stay apart. Telegram: stdlib urllib, long
+      polling; Settings checks the token with Telegram and shows a one-time code (8 characters,
+      10 minutes, 5 tries); the first private chat to send it is the user's and every other chat
+      is ignored. Under a job the bot offers what the app allows in its state (ready for review:
+      Approve, Reject, Snooze 7 days; scored or tailored: Reject); Reject asks for the reason by
+      reply; approving and the rest go through the same `Approvals` service as the app, which
+      now owns reject and snooze too (channel telegram). The tailor role's questions from a
+      background round come one message each; once every one has a reply, the next round starts
+      with the answers. Email: the user's own SMTP server, TLS always (465, or STARTTLS), a test
+      mail before the account is kept, and a daily digest of new matches and snoozed jobs back
+      (the plan's table; failures and questions never go by email). Settings has a Telegram and
+      an Email panel. Checked with a fake Telegram server and a fake SMTP server on invented
+      data: pairing with group chats, wrong codes, a late code and other chats ignored; buttons
+      per state with the app's rules; a rejection's reason; replies starting the next round;
+      the test mail, a wrong password refused, the digest once a day, private details blanked,
+      nothing secret in the API's answers. Skipped: per-event switches and quiet hours for
+      notifications (background work already waits in quiet hours); the pending replies are in
+      memory, so a reply to a message from before a restart gets the help text.
 - [ ] T6 Learning from the user's decisions: rejection reasons and edits refine the searches and
       prefilter (shown as proposed changes, never applied silently).
 

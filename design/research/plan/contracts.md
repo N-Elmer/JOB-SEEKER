@@ -152,8 +152,11 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
   name and contact lines and the letter's letterhead are left out, and every private detail the user
   lists in Settings is replaced by a placeholder before a run's task leaves the computer and put
   back in the answer on this computer (decided with the user 2026-12-05).
-- Telegram accepts messages only from the paired chat. Telegram and email messages carry the job
-  summary and links; CV files are sent only when the user asks for them.
+- Telegram accepts messages only from the paired chat (paired with a one-time code from Settings;
+  other chats get no answer). Telegram and email messages carry the event and the job's title,
+  company and place, never files or mail content; every private detail listed in Settings is
+  blanked in them, as they pass through other companies' servers. From Telegram the user may
+  approve, reject or snooze a job and answer the agent's questions; never fill or submit.
 - Credentials (Telegram bot token, SMTP app password) live in the system keyring, never in the
   database, logs or `.env`.
 - Voice practice in Chrome sends audio to Google's speech service: it is off by default and says so

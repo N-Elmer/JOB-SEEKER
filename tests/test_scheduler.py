@@ -68,7 +68,7 @@ class SchedulerTest(unittest.TestCase):
         s.sources.update({f.name: f for f in fakes})
         s.source_register.sync(fakes)
         self.told = []
-        s.scheduler.notify = lambda title, body: self.told.append(title)
+        s.scheduler.notify = lambda title, body, **_: self.told.append(title)
         self.client = s.app.test_client()
 
     def tearDown(self):

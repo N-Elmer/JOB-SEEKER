@@ -18,6 +18,8 @@ import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
+from src.service.notify import Note, Notifier  # noqa: E402
+
 ITEM_PATH, MENU_PATH = "/StatusNotifierItem", "/MenuBar"
 WATCHER = "org.kde.StatusNotifierWatcher"
 MENU_IFACE = "com.canonical.dbusmenu"
@@ -188,17 +190,18 @@ NOTIFY = "org.freedesktop.Notifications"
 NOTIFY_PATH = "/org/freedesktop/Notifications"
 
 
-class DesktopNotifier:
+class DesktopNotifier(Notifier):
     """Desktop notifications (D6) over the same D-Bus: the freedesktop Notifications service, which
     GNOME and KDE provide. A click on one runs `on_click` (the Inbox). Built in the main thread, so
-    the click is heard in the tray's loop; `notify` may be called from any thread."""
+    the click is heard in the tray's loop; `send` may be called from any thread."""
 
     def __init__(self, bus: Gio.DBusConnection, icon: Path, on_click: Callable[[], None]):
         self.bus, self.icon, self.on_click = bus, str(icon), on_click
         self.sent: set[int] = set()
         bus.signal_subscribe(NOTIFY, NOTIFY, "ActionInvoked", NOTIFY_PATH, None, Gio.DBusSignalFlags.NONE, self._action)
 
-    def notify(self, title: str, body: str) -> None:
+    def send(self, note: Note) -> None:
+        title, body = note.title, note.body
         try:
             reply = self.bus.call_sync(NOTIFY, NOTIFY_PATH, NOTIFY, "Notify",
                                        GLib.Variant("(susssasa{sv}i)", ("Job Seeker", 0, self.icon, title, body,

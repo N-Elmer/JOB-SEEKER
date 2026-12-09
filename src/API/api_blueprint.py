@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import json
 import queue
+import smtplib
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -28,7 +28,9 @@ from src.service.autostart import Autostart
 from src.service.event_hub import EventHub
 from src.service.onboarding import Onboarding, OnboardingError
 from src.service.matcher import Matcher, MatchError
+from src.service.notify import EmailNotifier
 from src.service.scheduler import Scheduler
+from src.service.telegram import TelegramBot, TelegramError
 from src.service.tailor import Tailor, TailorError
 from src.service.watchlist import Watchlist, WatchlistError
 
@@ -55,6 +57,12 @@ CHOICE = _obj({"accept": {"type": "array", "maxItems": 60, "items": N},
 CONFIRM = _obj({"confirm": {"type": "array", "maxItems": 60, "items": N}})
 REJECT = _obj({"reason": TEXT(500)})
 SNOOZE = _obj({"days": {"type": "integer", "minimum": 1, "maximum": 30}})
+BOT = _obj({"token": {"type": "string", "pattern": "^[0-9]{5,15}:[A-Za-z0-9_-]{30,60}$"}}, ("token",))
+MAIL = _obj({"host": {"type": "string", "pattern": "^[A-Za-z0-9.-]{3,200}$"},
+             "port": {"type": "integer", "enum": [465, 587, 25, 2525]},
+             "user": {"type": "string", "pattern": "^[^@\\s]{1,100}@[^@\\s]{1,150}$"},
+             "to": {"type": "string", "pattern": "^[^@\\s]{1,100}@[^@\\s]{1,150}$"},
+             "password": {"type": "string", "minLength": 4, "maxLength": 200}}, ("password",))
 REPLIES = _obj({"replies": {"type": "array", "maxItems": 10, "items": _obj(
     {"key": TEXT(60), "question": TEXT(300), "answer": TEXT(2000)})}})
 PROFILE = _obj({
@@ -73,12 +81,13 @@ FILES = ("cv.pdf", "cv.docx", "letter.pdf", "letter.docx")  # a tailoring's file
 class ApiBlueprint:
     def __init__(self, harness: Harness, hub: EventHub, autostart: Autostart, onboarding: Onboarding,
                  ollama: OllamaClient, sources: SourceRepository, watchlist: Watchlist, jobs: JobRepository,
-                 matcher: Matcher, tailor: Tailor, approvals: Approvals, scheduler: Scheduler,
-                 on_change: Callable[[], None] = lambda: None):
+                 matcher: Matcher, tailor: Tailor, approvals: Approvals, scheduler: Scheduler, telegram: TelegramBot,
+                 email: EmailNotifier, on_change: Callable[[], None] = lambda: None):
         """`on_change` is called after Settings change (the tray shows Pause or Resume)."""
         self.harness, self.hub, self.autostart, self.on_change = harness, hub, autostart, on_change
         self.onboarding, self.ollama, self.sources, self.watchlist, self.jobs = onboarding, ollama, sources, watchlist, jobs
         self.matcher, self.tailor, self.approvals, self.scheduler = matcher, tailor, approvals, scheduler
+        self.telegram, self.email = telegram, email
         bp = self.blueprint = Blueprint("api", __name__, url_prefix="/api")
         bp.register_error_handler(HTTPException, lambda e: (jsonify(error=e.description), e.code))
         bp.get("/health")(lambda: jsonify(status="ok"))
@@ -113,6 +122,11 @@ class ApiBlueprint:
         bp.post("/jobs/<int:job_id>/snooze")(self.snooze_job)
         bp.post("/jobs/<int:job_id>/approve")(self.approve_job)
         bp.get("/jobs/<int:job_id>/files/<name>")(self.job_file)
+        bp.get("/notify")(self.notify_state)
+        bp.post("/notify/telegram")(self.connect_telegram)
+        bp.delete("/notify/telegram")(self.disconnect_telegram)
+        bp.post("/notify/email")(self.save_email)
+        bp.delete("/notify/email")(self.remove_email)
         bp.get("/search")(self.search_state)
         bp.post("/search")(self.search)
         bp.post("/companies/suggest")(self.suggest)
@@ -358,22 +372,19 @@ class ApiBlueprint:
 
     def reject_job(self, job_id: int):
         """Not for the user; the reason is kept for learning (T6)."""
-        job, reason = self._job(job_id), self._valid(REJECT)["reason"].strip()
+        self._job(job_id)
         try:
-            job.reject()
+            return jsonify(state=self.approvals.reject(job_id, self._valid(REJECT)["reason"]).state)
         except ValueError as e:
             abort(409, str(e))
-        self.jobs.decide(job, "reject", reason or None)
-        return jsonify(state=job.state)
 
     def snooze_job(self, job_id: int):
         """Back for review after some days (the scheduler wakes it and says so)."""
-        job, days = self._job(job_id), self._valid(SNOOZE)["days"]
+        self._job(job_id)
         try:
-            job.snooze((datetime.now(timezone.utc) + timedelta(days=days)).isoformat(timespec="seconds"))
+            job = self.approvals.snooze(job_id, self._valid(SNOOZE)["days"])
         except ValueError as e:
             abort(409, str(e))
-        self.jobs.decide(job, "snooze", f"{days} days")
         return jsonify(state=job.state, until=job.snooze_until)
 
     def _job(self, job_id: int):
@@ -388,6 +399,34 @@ class ApiBlueprint:
         if t is None or name not in FILES or not (Path(t.folder) / name).exists():
             abort(404)
         return send_file(Path(t.folder) / name, as_attachment=name.endswith(".docx"))
+
+    def notify_state(self):
+        """The Telegram bot and the email account (T5); never a token or password."""
+        return jsonify(telegram=self.telegram.describe(), email=self.email.account())
+
+    def connect_telegram(self):
+        """The bot's token (checked with Telegram, kept in the keyring), or a new pairing code."""
+        try:
+            return jsonify(self.telegram.connect(self._valid(BOT).get("token")))
+        except (TelegramError, OSError) as e:
+            abort(409, f"Telegram did not answer: {e if isinstance(e, TelegramError) else type(e).__name__}")
+
+    def disconnect_telegram(self):
+        self.telegram.disconnect()
+        return jsonify(telegram=self.telegram.describe())
+
+    def save_email(self):
+        """The SMTP account: a test mail first, then kept (the app password in the keyring)."""
+        body = self._valid(MAIL)
+        try:
+            self.email.save({k: body[k] for k in ("host", "port", "user", "to")}, body.get("password"))
+        except (ValueError, OSError, smtplib.SMTPException) as e:  # SMTPException: the server's own words
+            abort(409, f"The test mail was not sent: {e}")
+        return jsonify(email=self.email.account())
+
+    def remove_email(self):
+        self.email.remove()
+        return jsonify(email=None)
 
     def search_state(self):
         return jsonify(self.scheduler.state())

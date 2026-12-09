@@ -1,12 +1,13 @@
 // The Settings page: reads /api/settings, saves each form on its own.
-import { ApiClient, el } from "./common.js";
+import { ApiClient, el, when } from "./common.js";
 
 class SettingsPage {
   constructor(api) {
     this.api = api;
     this.engines = [];
     this.forms = { engine: document.getElementById("engine"), background: document.getElementById("background"),
-                   private: document.getElementById("private"),
+                   private: document.getElementById("private"), telegram: document.getElementById("telegram"),
+                   email: document.getElementById("email"),
                    local: document.getElementById("local"), general: document.getElementById("general") };
     this.forms.engine.addEventListener("change", (e) => {
       if (e.target.name === "engine") this.fillModels();
@@ -18,6 +19,25 @@ class SettingsPage {
     this.forms.local.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.local()));
     this.forms.private.addEventListener("submit", (e) => this.save(e, "/api/settings", () => this.privateTerms()));
     document.getElementById("from-profile").addEventListener("click", () => this.fromProfile());
+    this.forms.telegram.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const token = this.forms.telegram.elements.token.value.trim();
+      this.notifyDo(() => this.api.post("/api/notify/telegram", token ? { token } : {}), "Connected. Now pair your chat.");
+    });
+    document.getElementById("telegram-code").addEventListener("click",
+      () => this.notifyDo(() => this.api.post("/api/notify/telegram"), "A new pairing code."));
+    document.getElementById("telegram-off").addEventListener("click",
+      () => this.notifyDo(() => this.api.delete("/api/notify/telegram"), "Telegram disconnected."));
+    this.forms.email.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = this.forms.email.elements, body = { host: f.host.value.trim(), port: Number(f.port.value),
+                                                    user: f.user.value.trim(), to: f.to.value.trim() };
+      if (f.password.value) body.password = f.password.value;
+      this.note("Sending a test mail…");
+      this.notifyDo(() => this.api.post("/api/notify/email", body), "Saved: a test mail is on its way to you.");
+    });
+    document.getElementById("email-off").addEventListener("click",
+      () => this.notifyDo(() => this.api.delete("/api/notify/email"), "Email notifications removed."));
   }
 
   note(text) {
@@ -52,6 +72,43 @@ class SettingsPage {
     this.showSources(s.sources);
     gen.autostart.checked = s.autostart;
     gen.console_view.value = p.console_view;
+    this.showNotify();
+  }
+
+  // Telegram and email (T5): while a pairing code waits, look again every few seconds for "Paired"
+  async showNotify() {
+    let n;
+    try {
+      n = await this.api.get("/api/notify");
+    } catch (err) {
+      return this.note(`Could not load the notifications: ${err.message}`);
+    }
+    const t = n.telegram;
+    document.getElementById("telegram-state").textContent = !t.connected ? "Not connected."
+      : t.paired ? `Paired with ${t.bot}. News comes to your chat with it.`
+      : t.code ? `Now, in Telegram, open ${t.bot} and send: /start ${t.code} (before ${when(t.code_until)}).`
+      : "The pairing code ended. Ask for a new one.";
+    document.getElementById("telegram-off").hidden = !t.connected;
+    document.getElementById("telegram-code").hidden = !t.connected || t.paired;
+    clearTimeout(this.pairing);
+    if (t.connected && !t.paired && t.code) this.pairing = setTimeout(() => this.showNotify(), 3000);
+    const f = this.forms.email.elements, a = n.email;
+    if (a) for (const k of ["host", "port", "user", "to"]) f[k].value = a[k];
+    f.password.required = !a;
+    f.password.placeholder = a ? "kept in your keyring; type a new one to change it" : "";
+    document.getElementById("email-off").hidden = !a;
+  }
+
+  async notifyDo(call, done) {
+    try {
+      await call();
+      this.note(done);
+    } catch (err) {
+      this.note(`Not done: ${err.message}`);
+    }
+    this.forms.telegram.elements.token.value = "";
+    this.forms.email.elements.password.value = "";
+    this.showNotify();
   }
 
   showEngines(choice) {
