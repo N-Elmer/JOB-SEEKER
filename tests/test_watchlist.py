@@ -196,6 +196,8 @@ class WatchlistApi(FakeServer):
         self.assertEqual(self.post(f"/api/companies/{c['id']}/check").status_code, 409)  # nothing to read yet
         for bad in ({"ats": "remotive", "board": "x"}, {"ats": "lever", "board": "a b"}, {"careers_url": "file:///etc/passwd"}, {}):
             self.assertEqual(self.post(f"/api/companies/{c['id']}/feed", bad).status_code, 400, bad)
+        oracle = self.post(f"/api/companies/{c['id']}/feed", {"ats": "oracle", "board": "example.fa.ocs.oraclecloud.com/Careers"})
+        self.assertEqual(oracle.get_json()["ats_board"], "example.fa.ocs.oraclecloud.com/Careers")  # <host>/<site>
         self.assertEqual(self.post(f"/api/companies/{c['id']}/feed", {"careers_url": self.base + "/scripts"}).status_code, 200)
         res = self.post(f"/api/companies/{c['id']}/check")
         self.assertEqual(res.status_code, 409)

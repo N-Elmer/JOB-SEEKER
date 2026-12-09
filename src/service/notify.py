@@ -36,6 +36,7 @@ class Note:
     kind: str = "info"  # matches, snoozed, question, failed, info
     jobs: tuple = ()  # the Jobs it is about: Telegram adds buttons to act on each
     questions: tuple = ()  # the agent's questions about jobs[0]: Telegram takes the replies
+    test: bool = False  # from Settings' test: buttons and replies only say they work
 
 
 class Notifier(ABC):
@@ -48,8 +49,8 @@ class Notifier(ABC):
     @abstractmethod
     def send(self, note: Note) -> None: ...
 
-    def tick(self) -> None:
-        """Called by the scheduler's clock each minute (the email digest)."""
+    def tick(self, now: bool = False) -> None:
+        """Called by the scheduler's clock each minute (the email digest); `now` sends what waits at once."""
 
 
 class NotificationCenter:
@@ -59,8 +60,8 @@ class NotificationCenter:
     def add(self, notifier: Notifier) -> None:
         self.notifiers.append(notifier)
 
-    def notify(self, title: str, body: str, kind: str = "info", jobs=(), questions=()) -> None:
-        note = Note(title, body, kind, tuple(jobs), tuple(questions))
+    def notify(self, title: str, body: str, kind: str = "info", jobs=(), questions=(), test: bool = False) -> None:
+        note = Note(title, body, kind, tuple(jobs), tuple(questions), test)
         for n in self.notifiers:
             try:
                 if n.ready():
@@ -68,13 +69,26 @@ class NotificationCenter:
             except Exception as e:  # noqa: BLE001  one broken channel never stops the others
                 log.warning("%s: not sent (%s)", type(n).__name__, type(e).__name__)
 
-    def tick(self) -> None:
+    def tick(self, now: bool = False) -> None:
         for n in self.notifiers:
             try:
                 if n.ready():
-                    n.tick()
+                    n.tick(now)
             except Exception as e:  # noqa: BLE001
                 log.warning("%s: not sent (%s)", type(n).__name__, type(e).__name__)
+
+    def test(self, jobs: list) -> None:
+        """One note of each kind, as Settings' test: on real jobs, but their buttons change nothing."""
+        t = dict(test=True)
+        self.notify("Test 1 of 4: new matches", "This is how new matches arrive. The buttons below only say "
+                    "they work; nothing is changed.", kind="matches", jobs=jobs[:2], **t)
+        self.notify("Test 2 of 4: snoozed jobs back", "This is how a snoozed job comes back for review.", kind="snoozed", **t)
+        if jobs:
+            self.notify("Test 3 of 4: a question from the agent", "Reply to the question to try it; nothing goes to the agent.",
+                        kind="question", jobs=jobs[:1], questions=["Test question: what should the agent know about you?"], **t)
+        self.notify("Test 4 of 4: a problem", "This is how a failed search or a used-up budget is told. "
+                    "Email gets only the first two, in its daily digest, sent now for this test.", kind="failed", **t)
+        self.tick(now=True)
 
     def blank(self, note: Note) -> Note:
         """The note with each private detail replaced by [private], capitals ignored, longest first."""
@@ -143,9 +157,9 @@ class EmailNotifier(Notifier):
         elif mode == "digest":  # ponytail: the newest 100 lines, enough for a day
             self.settings.set(self.DIGEST, (self.settings.get(self.DIGEST) or [])[-99:] + [f"{note.title}. {note.body}"])
 
-    def tick(self) -> None:
+    def tick(self, now: bool = False) -> None:
         lines = self.settings.get(self.DIGEST) or []
-        if lines and ago(self.settings.get(self.SENT)) >= timedelta(days=1):
+        if lines and (now or ago(self.settings.get(self.SENT)) >= timedelta(days=1)):
             self._mail("your day", "\n".join(f"- {line}" for line in lines))
             self.settings.set(self.DIGEST, [])
             self.settings.set(self.SENT, now())

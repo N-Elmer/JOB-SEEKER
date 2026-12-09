@@ -10,9 +10,11 @@ import threading
 import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from src.agent.tools.sources.ats import ATS, AshbySource, GreenhouseSource, LeverSource, OracleSource, TeamtailorSource, WorkableSource
+from src.agent.tools.sources.ats import (ATS, AshbySource, GreenhouseSource, LeverSource, OracleSource, PhenomSource, TeamtailorSource,
+                                        WorkableSource, WorkdaySource)
 from src.agent.tools.sources.boards import (BOARDS, ArbeitnowSource, DubaiCareersSource, GulfJobsSource, HimalayasSource,
                                             JobicySource, JobTechSource, MichaelPageSource, RemoteOkSource, RemotiveSource,
                                             WeWorkRemotelySource, WorkingNomadsSource)
@@ -39,7 +41,8 @@ class Fake(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
         Fake.hits.append((time.monotonic(), self.path, self.headers.get("User-Agent"), body,
                           {k.lower(): v for k, v in self.headers.items()}))
-        self.answer(Fake.routes.get(f"POST {self.path} {body.get('pageNo')}", (404, "not found")))
+        page = body.get("pageNo", body.get("offset", body.get("from")))
+        self.answer(Fake.routes.get(f"POST {self.path} {page}", (404, "not found")))
 
     def answer(self, route):
         status, body = route
@@ -206,7 +209,9 @@ class AdapterTest(FakeServer):
                  OracleSource: {"https://abcd.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/7":
                                 "abcd.fa.em2.oraclecloud.com/CX_1"},
                  TeamtailorSource: {"https://example.teamtailor.com/jobs": "example.teamtailor.com",
-                                    "https://careers.example.com/jobs.rss": "careers.example.com"}}
+                                    "https://careers.example.com/jobs.rss": "careers.example.com"},
+                 WorkdaySource: {"https://example.wd3.myworkdayjobs.com/en-US/Example_Careers": "example.wd3.myworkdayjobs.com/Example_Careers",
+                                 "https://example.wd3.myworkdayjobs.com/Example_Careers/job/X/Y_R1": "example.wd3.myworkdayjobs.com/Example_Careers"}}
         for cls, urls in cases.items():
             for url, board in urls.items():
                 self.assertEqual(cls.board_from_url(url), board, url)
@@ -257,6 +262,42 @@ class AdapterTest(FakeServer):
         self.assertEqual(d.company, "Example Authority")
         self.assertEqual(d.description, "Open to: UAE nationals only\n\nBuild invented & tested services.")
 
+    def test_workday_and_phenom(self):
+        """Workday: the newest list by POST, a job's detail by GET. Phenom: known by its page, list and detail by POST."""
+        host = self.base.removeprefix("http://")
+        Fake.routes = {
+            "POST /wday/cxs/127/Careers/jobs 0": (200, {"total": 1, "jobPostings": [
+                {"title": "ML engineer", "externalPath": "/job/Example-City/ML-engineer_R1", "locationsText": "Example City",
+                 "postedOn": "Posted 3 Days Ago"}]}),
+            "/wday/cxs/127/Careers/job/Example-City/ML-engineer_R1": (200, {"jobPostingInfo": {
+                "jobDescription": DESC, "location": "Example City, Exampleland", "startDate": "2026-12-06", "remoteType": "Remote",
+                "hiringOrganization": {"name": "Example Corp"}}}),
+            "POST /widgets 0": (200, {"refineSearch": {"totalHits": 1, "data": {"jobs": [
+                {"jobId": "77", "title": "Data scientist", "location": "Example City, Exampleland", "postedDate": "2026-12-01T00:00:00.000+0000",
+                 "descriptionTeaser": "Models."}]}}}),
+            "POST /widgets None": (200, {"jobDetail": {"data": {"job": {"description": DESC, "companyName": "Example Institute"}}}}),
+        }
+        wd = WorkdaySource(Fetcher(interval=0))
+        wd.scheme = "http"
+        [p] = wd.fetch(f"{host}/Careers")
+        self.assertEqual((p.title, p.url, p.location), ("ML engineer", f"{self.base}/Careers/job/Example-City/ML-engineer_R1", "Example City"))
+        self.assertEqual(p.posted_at, (datetime.now(timezone.utc) - timedelta(days=3)).date().isoformat())
+        d = wd.describe(p)
+        self.assertEqual((d.company, d.location, d.posted_at, d.remote), ("Example Corp", "Example City, Exampleland", "2026-12-06", True))
+        self.assertIn("Build invented & tested services.", d.description)
+        self.assertEqual(next(h for h in Fake.hits if len(h) > 3)[3], {"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": ""})
+        page = '<script>phApp.ddo = {"siteConfig": {"locale":"en_xx","refNum":"EXAMPLE"}};</script>'
+        self.assertEqual(PhenomSource.board_in_page(page, f"{self.base}/xx/en/search-results"), f"{host}/en_xx")
+        self.assertIsNone(PhenomSource.board_in_page("<html>an ordinary page</html>", self.base))
+        ph = PhenomSource(Fetcher(interval=0))
+        ph.scheme = "http"
+        [p] = ph.fetch(f"{host}/en_xx")
+        self.assertEqual((p.title, p.url, p.description), ("Data scientist", f"{self.base}/xx/en/job/77", "Models."))
+        self.assertEqual({k: [h for h in Fake.hits if len(h) > 3][-1][3][k] for k in ("lang", "country", "ddoKey")}, {"lang": "en_xx", "country": "xx", "ddoKey": "refineSearch"})
+        d = ph.describe(p)
+        self.assertEqual(d.company, "Example Institute")
+        self.assertIn("Build invented & tested services.", d.description)
+
     def test_gulf_boards(self):
         """GulfJobs: one Atom-namespaced feed per Gulf country. Michael Page: listing pages, then each
         new job's JobPosting data."""
@@ -287,7 +328,7 @@ class AdapterTest(FakeServer):
         sources = [cls(Fetcher()) for cls in (*ATS, *BOARDS)]
         reg.sync(sources)
         rows = {r["name"]: r for r in reg.all()}
-        self.assertEqual(set(rows), {"greenhouse", "lever", "ashby", "workable", "oracle", "teamtailor", "remotive", "arbeitnow",
+        self.assertEqual(set(rows), {"greenhouse", "lever", "ashby", "workable", "oracle", "teamtailor", "workday", "phenom", "remotive", "arbeitnow",
                                      "remoteok", "himalayas", "jobicy", "jobtech", "dubaicareers", "gulfjobs", "michaelpage",
                                  "weworkremotely", "workingnomads"})
         self.assertTrue(all(r["terms_url"].startswith("https://") and r["terms_checked_on"] and r["enabled"] for r in rows.values()))

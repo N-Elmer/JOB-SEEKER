@@ -127,6 +127,19 @@ class IntakeTest(unittest.TestCase):
         out = self.intake.ingest([posting("Nurse", "Example Clinic", "Far City", "Care.", "https://clinic.example.com/1")])
         self.assertEqual(out["kept"], 1)
 
+    def test_changed_searches_bring_place_filtered_jobs_back(self):
+        self.profiles.replace_searches([Search(["Backend developer"], ["Python"], ["Example City"])])
+        self.intake.ingest([posting("Backend developer", "Remote Co", "Worldwide", "Python backend services.",
+                                    "https://remote.example.com/1", remote=True),
+                            posting("Nurse", "Remote Clinic", "Worldwide", "Care for patients.", "https://clinic.example.com/9",
+                                    remote=True)])
+        self.assertEqual(self.intake.recheck_places(), 0)  # same searches: nothing comes back
+        self.profiles.replace_searches([Search(["Backend developer"], ["Python"], ["Example City"], remote=True)])
+        self.assertEqual(self.intake.recheck_places(), 1)
+        s = self.states()
+        self.assertEqual((s["Backend developer"], s["Nurse"]), (("discovered", None),
+                                                                ("filtered_out", "far from your CV and searches")))
+
     def test_company_from_the_watchlist(self):
         db_company = CompanyRepository(self.db).save(Company("Example Corp"))
         self.intake.ingest([posting("Backend developer", None, "Example City", "Python.", "https://jobs.lever.co/example/1", "lever")], db_company)

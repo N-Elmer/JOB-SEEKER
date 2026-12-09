@@ -96,6 +96,11 @@ class JobSource(ABC):
                 return m.group(1)
         return None
 
+    @classmethod
+    def board_in_page(cls, markup: str, url: str) -> str | None:
+        """The board a careers page is, known by its markup (for vendors no URL names; Phenom)."""
+        return None
+
     def describe(self, posting: Posting) -> Posting:
         """The posting with what its list leaves out (the description, the employer), for sources whose
         list is short; called once per new job, by the intake. Most sources give it all at once."""

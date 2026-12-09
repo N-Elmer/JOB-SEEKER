@@ -88,6 +88,11 @@ class JobRepository:
             return [self._job(r) for r in con.execute(
                 f"SELECT * FROM job WHERE id IN ({', '.join('?' * len(ids))})", ids)] if ids else []
 
+    def filtered_for(self, reason: str) -> list[Job]:
+        with self.db.connect() as con:
+            return [self._job(r) for r in con.execute(
+                "SELECT * FROM job WHERE state = 'filtered_out' AND filter_reason = ?", (reason,))]
+
     def recent(self, state: str | None = None, limit: int = 200) -> list[Job]:
         """Newest first; the prefilter's best first among jobs found together."""
         with self.db.connect() as con:

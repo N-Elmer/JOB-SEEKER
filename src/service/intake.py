@@ -11,7 +11,8 @@ prefiltered in plain code before any agent sees it:
    the CV or a search (S8). Words alone never filter a job out while the embedding can speak for it
    (a posting in another language has none of the user's words).
 
-Filtered jobs are kept with their reason, so the user can see why. While Ollama is not running,
+Filtered jobs are kept with their reason, so the user can see why. When the searches change (remote
+turned on, a place added), `recheck_places` gives jobs filtered out for their place steps 2 and 3. While Ollama is not running,
 step 2 is skipped (the fingerprint still finds exact repeats), step 3 uses words only, and the
 summary says so."""
 
@@ -78,15 +79,35 @@ class JobIntake:
             self._embed_and_score(kept, searches)
         except OllamaError:
             similarity = False
-        for j in kept:
-            if j.state == "discovered" and searches and (j.prefilter_score is None or j.prefilter_score < FLOOR) \
-                    and not any(s.fits_words(j.title, j.description_text) for s in searches):
-                j.filter_out(OFF_TOPIC)
+        self._off_topic(kept, searches)
         self.jobs.save(new)
         reasons = Counter("duplicate" if j.duplicate_of else {PLACE: "place", OFF_TOPIC: "off_topic"}[j.filter_reason]
                           for j in new if j.filter_reason)
         return {"seen": len(postings), "new": len(new), "kept": sum(j.state == "discovered" for j in new),
                 "filtered": dict(reasons), "similarity": similarity}
+
+    def recheck_places(self) -> int:
+        """Jobs filtered out for their place that the active searches now take go through steps 2 and 3
+        again. ponytail: a scan of every such job each round, cheap in SQLite; on change if it ever is not."""
+        searches = [s for s in self.profiles.searches() if s.active]
+        back = [j for j in self.jobs.filtered_for(PLACE) if searches and any(s.fits_place(j.location, j.remote) for s in searches)]
+        if not back:
+            return 0
+        for j in back:
+            j.filter_back()
+        try:
+            self._embed_and_score(back, searches)
+        except OllamaError:
+            pass
+        self._off_topic(back, searches)
+        self.jobs.save(back)
+        return sum(j.state == "discovered" for j in back)
+
+    def _off_topic(self, kept: list[Job], searches) -> None:
+        for j in kept:
+            if j.state == "discovered" and searches and (j.prefilter_score is None or j.prefilter_score < FLOOR) \
+                    and not any(s.fits_words(j.title, j.description_text) for s in searches):
+                j.filter_out(OFF_TOPIC)
 
     def _embed_and_score(self, kept: list[Job], searches) -> None:
         if not kept:

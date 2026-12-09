@@ -2,7 +2,8 @@
 // the agent's suggestions to add or turn down.
 import { ApiClient, el } from "./common.js";
 
-const ATS = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workable: "Workable" };
+const ATS = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workable: "Workable", oracle: "Oracle Recruiting Cloud",
+              teamtailor: "Teamtailor", workday: "Workday", phenom: "Phenom" };
 
 function link(text, url) {
   const a = el("a", text);

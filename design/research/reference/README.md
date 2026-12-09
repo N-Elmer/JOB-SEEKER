@@ -67,10 +67,22 @@ about 70 of 100 open worldwide) and Working Nomads' open API. Out: Bayt, NaukriG
 Dr.Job, Jobspresso, NoDesk, Wellfound, Arc (terms forbid scraping or robots), SmartRecruiters' API
 (robots.txt allows only LinkedIn's bot), GulfTalent and Robert Walters (bot walls; GulfTalent's
 robots.txt blocks search), foundit Gulf (crawling only for a "bonafide purpose"). Not yet, by
-choice: Workday's `/wday/cxs` (Workday's site terms forbid scraping its "Sites"; whether customer
-career sites are covered is unclear), Phenom career sites (ADNOC, Majid Al Futtaim, G42, e&; keyless
-JSON, but each employer's own terms govern and could not be read), Zoho Recruit and Personio
-(allowed, per company, once the user watches such a company).
+choice: Zoho Recruit and Personio (allowed, per company, once the user watches such a company).
+Second look on 2026-12-09, under the user's rule that only an explicit refusal keeps a source
+out. Workday: each career site's robots.txt allows its site paths and disallows only
+`/refreshFacet/`; the career sites link no terms; Workday's
+[site terms](https://www.workday.com/en-us/legal/site-terms.html) (updated 2026-08-13) cover
+workday.com, its associated pages and pages that reference them, and forbid robots there, which
+does not name the employers' career sites: in, with a switch in Settings. Its list is newest first
+(`POST /wday/cxs/<tenant>/<site>/jobs`, 20 a page), the detail has the description, the posting
+date and often the employer; hosts behind Cloudflare answer 429 to bursts. Phenom: career sites'
+robots.txt leave search and job pages open; [Phenom's terms](https://www.phenom.com/terms--conditions)
+"do not apply to Phenom's platform as provided to its customers"; the footers link no terms: in.
+`POST /widgets` with `ddoKey` `refineSearch` (list) or `jobDetail`; known by `phApp.ddo` in the
+page. One employer's CDN refuses non-browser clients; the app does not disguise itself.
+Naukrigulf: its [terms](https://www.naukrigulf.com/terms-and-conditions) forbid "any automated
+program ... (including spiders, robots, crawlers etc.) to access, navigate, search, copy, monitor,
+download, scrape, crawl": out.
 
 ## Company careers pages (D2)
 

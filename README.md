@@ -25,7 +25,7 @@ Written in Python (Flask) and vanilla JavaScript, object-oriented throughout. Te
 ## What it does
 
 - **Searches by itself, on a schedule,** in the job boards of companies you choose (Greenhouse,
-  Lever, Ashby, Workable, Oracle Recruiting Cloud, Teamtailor, or their own career sites) and in
+  Lever, Ashby, Workable, Oracle Recruiting Cloud, Teamtailor, Workday, Phenom, or their own career sites) and in
   public job boards with open feeds (Remotive, Arbeitnow, Remote OK, Himalayas, Jobicy, JobTech,
   We Work Remotely, Working Nomads, and for the Gulf: Dubai Careers, GulfJobs, Michael Page UAE).
   Only sources whose terms and robots.txt do

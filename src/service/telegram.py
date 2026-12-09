@@ -97,21 +97,22 @@ class TelegramBot(Notifier):
 
     def send(self, note: Note) -> None:
         self._send(f"{note.title}\n{note.body}")
-        for job in note.jobs[:JOBS]:
-            if buttons := self._buttons(job):
+        for job in () if note.questions else note.jobs[:JOBS]:  # a question names its job itself
+            if buttons := self._buttons(job, "t" if note.test else ""):
                 self._send(self._line(job), buttons)
         for i, q in enumerate(note.questions):
             sent = self._send(f"Question about {self._line(note.jobs[0])}:\n{q}\n\nReply to this message to answer.",
                               force_reply=True)
-            self.pending[sent] = ("answer", note.jobs[0].id, i)
+            self.pending[sent] = ("test" if note.test else "answer", note.jobs[0].id, i)
 
     @staticmethod
     def _line(job: Job) -> str:
         return " · ".join(filter(None, (job.title, job.company, job.location)))
 
     @staticmethod
-    def _buttons(job: Job) -> list[dict]:
-        b = lambda text, verb: {"text": text, "callback_data": f"{verb}:{job.id}"}  # noqa: E731
+    def _buttons(job: Job, test: str = "") -> list[dict]:
+        """`test` "t": the buttons of Settings' test, which change nothing."""
+        b = lambda text, verb: {"text": text, "callback_data": f"{test}{verb}:{job.id}"}  # noqa: E731
         if job.state == "ready_for_review":
             return [b("Approve", "a"), b("Reject", "r"), b(f"Snooze {SNOOZE_DAYS} days", "s")]
         return [b("Reject", "r")] if job.state in ("scored", "tailored") else []
@@ -159,11 +160,13 @@ class TelegramBot(Notifier):
             elif chat.get("id") == s["chat"]:
                 reply = (m.get("reply_to_message") or {}).get("message_id")
                 if reply in self.pending:
+                    log.info("telegram: a reply (%s)", self.pending[reply][0])  # the kind only, never the text
                     self._act(lambda: self._reply(self.pending.pop(reply), (m.get("text") or "").strip()))
                 else:
                     self._send("I send news about your job search, and take replies to my questions. "
                                "Everything else is in the app on your computer.")
         elif (q := u.get("callback_query")) and s.get("chat") and (q.get("message") or {}).get("chat", {}).get("id") == s["chat"]:
+            log.info("telegram: a button (%s)", (q.get("data") or "").partition(":")[0])
             self._call("answerCallbackQuery", {"callback_query_id": q["id"]})
             self._act(lambda: self._button(q.get("data") or ""))
 
@@ -172,6 +175,7 @@ class TelegramBot(Notifier):
         if not code or not s.get("code") or datetime.fromisoformat(s["code_until"]) < datetime.now(timezone.utc):
             return
         if hmac.compare_digest(code.encode(), s["code"].encode()):
+            log.info("telegram: paired")
             self.settings.set(STATE, {**s, "chat": chat, "code": None, "code_until": None, "tries": 0})
             self._send("Paired. I will tell you about new matches, questions and problems here. "
                        "I never fill or send an application: that stays with you, in the app.")
@@ -184,7 +188,9 @@ class TelegramBot(Notifier):
         if not n.isdigit():
             return
         job = int(n)
-        if verb == "a":
+        if verb in ("ta", "tr", "ts"):
+            self._send(f"Test: the {dict(ta='Approve', tr='Reject', ts='Snooze')[verb]} button works. Nothing was changed.")
+        elif verb == "a":
             self.approvals.approve(job, "telegram")
             self._send("Approved: it is ready to fill. The agent fills the form when you start it in the app, "
                        "and you send it yourself.")
@@ -196,6 +202,9 @@ class TelegramBot(Notifier):
                                     force_reply=True)] = ("reject", job)
 
     def _reply(self, p: tuple, text: str) -> None:
+        if p[0] == "test":
+            self._send("Test: your reply arrived. Nothing was sent to the agent.")
+            return
         if p[0] == "reject":
             self.approvals.reject(p[1], text)
             self._send("Rejected.")
@@ -218,6 +227,7 @@ class TelegramBot(Notifier):
         try:
             action()
         except (ValueError, Held, NoEngine) as e:
+            log.info("telegram: not done (%s)", type(e).__name__)
             self._send(f"Not done: {e}.")
 
     # Telegram's API

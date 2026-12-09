@@ -4,14 +4,21 @@ Lever's docs say third parties may read published postings; Greenhouse, Ashby an
 their endpoints for careers pages, and nothing in their terms forbids reading them. Oracle Recruiting
 Cloud (a documented REST resource; no robots.txt on its hosts) and Teamtailor (the RSS feed each
 careers site links; nothing in its terms on automated reading) joined for employers in the UAE.
-SmartRecruiters is left out: its API host's robots.txt allows only one named crawler (contract 4)."""
+SmartRecruiters is left out: its API host's robots.txt allows only one named crawler (contract 4).
+Workday and Phenom career sites joined 2026-12-09, by the user's rule that only an explicit refusal
+keeps a source out: each career site's robots.txt allows its pages, and no career site links terms.
+Workday's own site terms forbid robots on "our Sites" (workday.com and associated pages); the
+career sites on myworkdayjobs.com belong to the employers and do not reference those terms, so the
+user may switch Workday off in Settings if they read them otherwise. Phenom's terms say they do not
+apply to the platform as provided to its customers (the career sites). A site that refuses our own
+User-Agent is reported, never disguised past."""
 
 from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote
 
@@ -183,4 +190,103 @@ class TeamtailorSource(JobSource):
         return [p for p in out if p.url and p.title]
 
 
-ATS = (GreenhouseSource, LeverSource, AshbySource, WorkableSource, OracleSource, TeamtailorSource)
+class WorkdaySource(JobSource):
+    """A board is "<host>/<site>": <tenant>.wdN.myworkdayjobs.com and its career site. The list is newest
+    first and has no description, so each new job is described with one more request."""
+    name, label, kind = "workday", "Workday", "ats"
+    guessable = False  # the host's wdN differs per tenant
+    terms_url, terms_checked_on = "https://www.workday.com/en-us/legal/site-terms.html", "2026-12-09"
+    scheme = "https"
+    patterns = (r"https?://([\w-]+\.wd\d+\.myworkdayjobs\.com)/(?:[a-z]{2}-[A-Z]{2}/)?([\w-]+)",)
+    pages = 10  # ponytail: the 200 newest; a large employer's older jobs in the user's place are missed, search by place if that bites
+
+    @classmethod
+    def board_from_url(cls, url: str) -> str | None:
+        m = re.match(cls.patterns[0], url.strip(), re.I)
+        return f"{m.group(1)}/{m.group(2)}" if m and m.group(2).lower() not in ("wday", "en", "job") else None
+
+    def _api(self, board: str) -> str:
+        host, _, site = board.partition("/")
+        return f"{self.scheme}://{host}/wday/cxs/{host.split('.')[0]}/{site}"
+
+    def fetch(self, board: str = "") -> list[Posting]:
+        host, _, site = board.partition("/")
+        out = []
+        for page in range(self.pages):
+            data = self.fetcher.json(self._api(board) + "/jobs", self.robots,
+                                     body={"appliedFacets": {}, "limit": 20, "offset": 20 * page, "searchText": ""})
+            jobs = data.get("jobPostings") or []
+            for j in jobs:
+                if not j.get("externalPath"):
+                    continue
+                out.append(Posting(self.name, board, j["externalPath"], f"{self.scheme}://{host}/{site}{j['externalPath']}",
+                                   j["title"], None, j.get("locationsText"), _remote(j.get("locationsText")),
+                                   _posted(j.get("postedOn")), ""))
+            if not jobs or 20 * (page + 1) >= (data.get("total") or 0):
+                break
+        return out
+
+    def describe(self, posting: Posting) -> Posting:
+        d = self.fetcher.json(self._api(posting.board) + posting.external_id, self.robots).get("jobPostingInfo") or {}
+        remote = True if "remote" in str(d.get("remoteType") or "").lower() else posting.remote
+        return replace(posting, description=html_to_text(d.get("jobDescription")) or posting.description,
+                       location=d.get("location") or posting.location, remote=remote,
+                       posted_at=d.get("startDate") or posting.posted_at,
+                       company=(d.get("hiringOrganization") or {}).get("name") or posting.company)
+
+
+def _posted(text: str | None) -> str | None:
+    """Workday's "Posted Today", "Posted Yesterday", "Posted 6 Days Ago", "Posted 30+ Days Ago" as a date."""
+    t = (text or "").lower()
+    days = 0 if "today" in t else 1 if "yesterday" in t else int(m.group(1)) if (m := re.search(r"(\d+)", t)) else None
+    return None if days is None else (datetime.now(timezone.utc) - timedelta(days=days)).date().isoformat()
+
+
+class PhenomSource(JobSource):
+    """A board is "<host>/<locale>", e.g. careers.example.com/en_us: a Phenom career site, known by its
+    page (no URL names the vendor). The list is read from the endpoint the site's own pages use; each
+    new job is described with one more request."""
+    name, label, kind = "phenom", "Phenom", "ats"
+    guessable = False
+    terms_url, terms_checked_on = "https://www.phenom.com/terms--conditions", "2026-12-09"
+    scheme = "https"
+    size, pages = 50, 4  # the 200 the site shows first
+
+    @classmethod
+    def board_in_page(cls, markup: str, url: str) -> str | None:
+        if "phApp.ddo" not in markup and "phenompeople.com" not in markup:
+            return None
+        m = re.search(r'"locale"\s*:\s*"([a-z]{2}_[a-z]+)"', markup, re.I)
+        host = re.match(r"https?://([\w.:-]+)", url)
+        return f"{host.group(1)}/{m.group(1).lower()}" if m and host else None
+
+    def _post(self, board: str, body: dict) -> dict:
+        host, _, locale = board.partition("/")
+        return self.fetcher.json(f"{self.scheme}://{host}/widgets", self.robots, body={
+            "lang": locale, "country": locale.split("_", 1)[1], "deviceType": "desktop", "siteType": "external", **body})
+
+    def fetch(self, board: str = "") -> list[Posting]:
+        host, _, locale = board.partition("/")
+        lang, country = locale.split("_", 1)
+        out = []
+        for page in range(self.pages):
+            r = self._post(board, {"pageName": "search-results", "ddoKey": "refineSearch", "from": self.size * page,
+                                   "size": self.size, "jobs": True, "counts": False, "all_fields": [], "keywords": "",
+                                   "global": True, "selected_fields": {}}).get("refineSearch") or {}
+            jobs = (r.get("data") or {}).get("jobs") or []
+            for j in jobs:
+                out.append(Posting(self.name, board, str(j["jobId"]), f"{self.scheme}://{host}/{country}/{lang}/job/{j['jobId']}",
+                                   j["title"], None, j.get("location") or j.get("cityStateCountry"), _remote(j.get("location")),
+                                   j.get("postedDate") or j.get("dateCreated"), j.get("descriptionTeaser") or ""))
+            if not jobs or self.size * (page + 1) >= (r.get("totalHits") or 0):
+                break
+        return out
+
+    def describe(self, posting: Posting) -> Posting:
+        j = ((self._post(posting.board, {"pageName": "job", "ddoKey": "jobDetail", "jobId": posting.external_id})
+              .get("jobDetail") or {}).get("data") or {}).get("job") or {}
+        return replace(posting, description=html_to_text(j.get("description")) or posting.description,
+                       company=j.get("companyName") or posting.company)
+
+
+ATS = (GreenhouseSource, LeverSource, AshbySource, WorkableSource, OracleSource, TeamtailorSource, WorkdaySource, PhenomSource)

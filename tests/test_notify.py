@@ -195,6 +195,28 @@ class NotifyTest(unittest.TestCase):
         self.assertEqual(self.seeker.jobs.get([tailored.id])[0].state, "rejected")
         self.assertEqual(self.seeker.jobs.decisions(tailored.id)[-1]["reason"], "Too far away")
 
+    def test_the_settings_test_changes_nothing(self):
+        self.pair()
+        self.seeker.email.settings.set(EmailNotifier.ACCOUNT, {"host": "smtp.example.com", "port": 465,
+                                                               "user": "you@example.com", "to": "you@example.com"})
+        self.keyring[EmailNotifier.KEY] = "app-password"
+        j = self.job("ready_for_review")
+        self.assertTrue(self.post("/api/notify/test").get_json()["telegram"])
+        calls = [p for m, p in FakeTelegram.calls if m == "sendMessage"]
+        self.assertEqual(len(calls), 6)  # 4 notes, a job with its buttons, the question
+        self.assertEqual([b["callback_data"] for b in calls[1]["reply_markup"]["inline_keyboard"][0]],
+                         [f"ta:{j.id}", f"tr:{j.id}", f"ts:{j.id}"])
+        question = next(n for n, (m, p) in enumerate(FakeTelegram.calls, 1) if "Test question" in p.get("text", ""))
+        self.sent()
+        self.update(USER, data=f"ta:{j.id}")
+        self.update(USER, "I like Python", reply_to=question)
+        self.assertEqual([t for t, _ in self.sent()], ["Test: the Approve button works. Nothing was changed.",
+                                                       "Test: your reply arrived. Nothing was sent to the agent."])
+        self.assertEqual(self.seeker.jobs.get([j.id])[0].state, "ready_for_review")
+        self.assertEqual(len(FakeSmtp.sent), 1)  # the digest, at once
+        self.assertIn("Test 1 of 4", FakeSmtp.sent[0].get_content())
+        self.assertNotIn("Test 4 of 4", FakeSmtp.sent[0].get_content())
+
     def test_replies_to_questions_start_the_next_round(self):
         self.pair()
         j = self.job("tailored")

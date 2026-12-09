@@ -36,6 +36,8 @@ class SettingsPage {
       this.note("Sending a test mail…");
       this.notifyDo(() => this.api.post("/api/notify/email", body), "Saved: a test mail is on its way to you.");
     });
+    for (const b of document.querySelectorAll(".notify-test")) b.addEventListener("click", () => this.notifyDo(
+      () => this.api.post("/api/notify/test"), "Sent: four test notifications to Telegram, and the digest by email."));
     document.getElementById("email-off").addEventListener("click",
       () => this.notifyDo(() => this.api.delete("/api/notify/email"), "Email notifications removed."));
   }
@@ -97,6 +99,9 @@ class SettingsPage {
     f.password.required = !a;
     f.password.placeholder = a ? "kept in your keyring; type a new one to change it" : "";
     document.getElementById("email-off").hidden = !a;
+    const [tgTest, mailTest] = document.querySelectorAll(".notify-test");
+    tgTest.hidden = !t.paired;
+    mailTest.hidden = !a;
   }
 
   async notifyDo(call, done) {

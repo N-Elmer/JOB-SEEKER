@@ -865,7 +865,10 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       best similarity to the CV or a search is under 0.35 (words alone never drop a job in another
       language). Filtered jobs are kept with their reason. Without Ollama: no near-duplicates,
       words only. Every watchlist read goes through it, and the Companies page shows what it did;
-      `GET /api/jobs` lists the jobs for the Inbox (D6).
+      `GET /api/jobs` lists the jobs for the Inbox (D6). Added 2026-12-09: each search round
+      first re-checks the jobs filtered out for their place against the searches as they are now
+      (`JobIntake.recheck_places`), so turning remote on or adding a place brings them back
+      through the near-duplicate and relevance steps (on the user's data: 110 back, 78 kept).
       Bars measured on S8's invented postings with `embeddinggemma`: good 0.50 and up, partial
       0.38 to 0.55, poor 0.16 to 0.47; a job against its own shortened copy 0.87 to 0.97, two
       different jobs up to 0.905. Live, six job boards with S8's invented CV and one invented
@@ -1061,6 +1064,10 @@ does nothing visible (it hands over to the invisible instance). So, around each 
       nothing secret in the API's answers. Skipped: per-event switches and quiet hours for
       notifications (background work already waits in quiet hours); the pending replies are in
       memory, so a reply to a message from before a restart gets the help text.
+      Added 2026-12-09: Send test notifications (Settings, `POST /api/notify/test`): one note of
+      each kind on the newest jobs worth a look; their buttons and the test question's reply
+      only answer that they work (nothing changes, nothing goes to the agent), and the email
+      digest goes at once. The bot logs the kind of each update it handles, never its text.
 - [ ] T6 Learning from the user's decisions: rejection reasons and edits refine the searches and
       prefilter (shown as proposed changes, never applied silently).
 
@@ -1146,6 +1153,17 @@ does nothing visible (it hands over to the invisible instance). So, around each 
   Emirates"), and with remote work wanted keeps a remote job only when it is open worldwide, to a
   region that includes the user's country ("Middle East", "GCC", "EMEA") or names it; "US only"
   no longer passes. On the user's 1392 dropped jobs: 0 more kept with remote off, 27 with it on.
+  Later the same day, by the user's rule (only an explicit refusal keeps a source out): Workday
+  (`<host>/<site>`, the career site's own list and job endpoints) and Phenom (`<host>/<locale>`,
+  known by its page's `phApp.ddo`, the `/widgets` list and job detail) join as ATS sources. Each
+  career site's robots.txt allows its pages and no career site links terms; Workday's own site
+  terms forbid robots on "our Sites" but do not reach the employers' career sites by name, so
+  the user may switch Workday off in Settings; Phenom's terms exclude its customers' career sites.
+  The app's own User-Agent is kept: a site that refuses it (one Phenom employer's CDN) shows an
+  error, never a disguise. Naukrigulf stays out: its terms forbid spiders, robots, crawlers and
+  scraping by name. The user's searches now want remote work too, and the watchlist has its first
+  UAE employers (the suggest role's picks, each on its real board: Greenhouse, Teamtailor,
+  Oracle, Phenom and two careers pages).
 - 2026-11-30: mail is settled by header rules, then local signals through Ollama for everything
   the rules cannot settle; the cloud AI sees a job-related message only by the user's setting
   (contract 5). Ollama is optional; without it, header rules only.

@@ -27,7 +27,7 @@ from src.model.company import Company
 from src.model.profile import now
 from src.model.run import Run
 
-BOARD = re.compile(r"^[\w.:-]{1,100}$")
+BOARD = re.compile(r"^[\w.:/-]{1,100}$")  # "/": an Oracle board is <host>/<site>
 MIN_TEXT = 200  # ponytail: less text than this and the page is built by scripts; tune on real pages
 SUGGESTIONS = "suggestions"  # settings: {"run", "error", "note", "items", "dropped", "dismissed"}
 # a public name only: no address or local name the model could point the app at
@@ -120,7 +120,7 @@ class Watchlist:
             text, links = read_page(markup, c.careers_url)
             if len(text) < MIN_TEXT and len(links) < 5:
                 raise WatchlistError("this page builds its content with scripts, which Job Seeker cannot read yet. "
-                                     "If the company's jobs are on Greenhouse, Lever, Ashby or Workable, add that link")
+                                     "If the company's jobs are on a job board such as Greenhouse, Lever, Workday or Phenom, add that link")
             numbered = list(links.items())[:MAX_LINKS]
             task = (f"Company: {c.name}\nPage: {c.careers_url}\n\nPage text:\n{text[:MAX_TEXT]}\n\nLinks:\n"
                     + "\n".join(f"[{i}] {u} | {t}" for i, (u, t) in enumerate(numbered, 1)))

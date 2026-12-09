@@ -89,7 +89,9 @@ Multi-step forms: the agent fills the visible step only; the user advances it.
   2026-12-05: a source is used unless it explicitly says no), each recorded in the source register
   with its terms URL, the date its terms were checked, and its attribution requirement.
 - Excluded: LinkedIn, Indeed, Glassdoor, and any site whose terms or robots.txt forbid automated
-  access.
+  access (in the UAE so far: Bayt, Naukrigulf, Drjobpro, RemoteDXB, the federal portal).
+- The app always names itself in its User-Agent; a site that blocks it is not read, never
+  disguised past.
 - Company career sites: respect robots.txt, at most one request every few seconds per site, and
   re-read pages at most daily.
 - Every job keeps its source and its original URL.

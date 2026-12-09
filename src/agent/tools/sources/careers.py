@@ -140,6 +140,9 @@ class CareersFinder:
         hits = Counter((n, b) for u in urls for n, s in self.ats.items() if (b := s.board_from_url(unescape(u))))
         return hits.most_common(1)[0][0] if hits else None
 
+    def page_board(self, markup: str, url: str) -> tuple[str, str] | None:
+        return next(((n, b) for n, s in self.ats.items() if (b := s.board_in_page(markup, url))), None)
+
     def find(self, name: str, url: str | None = None) -> Finding:
         if not url:
             found = self.probe(name)
@@ -156,7 +159,7 @@ class CareersFinder:
         steps = ([] if CAREERS.search(here.netloc + here.path) else [CAREERS]) + [OPENINGS]
         page = url
         while True:
-            if hit := self.board_in([page, *URL.findall(markup)]):
+            if hit := self.board_in([page, *URL.findall(markup)]) or self.page_board(markup, page):
                 return Finding(page, *hit)
             if not steps or not (nxt := self._link(markup, page, steps.pop(0))):
                 return Finding(page)

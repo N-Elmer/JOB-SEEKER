@@ -108,6 +108,7 @@ class Scheduler:
         try:
             searches = [s for s in self.profiles.searches() if s.active]
             if searches:
+                self.status["rechecked"] = self.intake.recheck_places()  # the searches may have changed since
                 self._read_boards(searches)
                 self._read_companies(background)
                 self.status["matched"] = self._match(background)

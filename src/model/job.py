@@ -166,6 +166,12 @@ class Job:
             raise ValueError(f"a {self.state} job has no approval to void")
         self.state = "ready_for_review"
 
+    def filter_back(self) -> None:
+        """Filtered out for its place, and the user's searches now take it (remote turned on, a city added)."""
+        if self.state != "filtered_out":
+            raise ValueError(f"a {self.state} job was not filtered out")
+        self.state, self.filter_reason = "discovered", None
+
     def filter_out(self, reason: str, duplicate_of: int | None = None) -> None:
         if self.state != "discovered":
             raise ValueError(f"a {self.state} job cannot be filtered out")

@@ -127,6 +127,7 @@ class ApiBlueprint:
         bp.delete("/notify/telegram")(self.disconnect_telegram)
         bp.post("/notify/email")(self.save_email)
         bp.delete("/notify/email")(self.remove_email)
+        bp.post("/notify/test")(self.test_notify)
         bp.get("/search")(self.search_state)
         bp.post("/search")(self.search)
         bp.post("/companies/suggest")(self.suggest)
@@ -423,6 +424,12 @@ class ApiBlueprint:
         except (ValueError, OSError, smtplib.SMTPException) as e:  # SMTPException: the server's own words
             abort(409, f"The test mail was not sent: {e}")
         return jsonify(email=self.email.account())
+
+    def test_notify(self):
+        """One notification of each kind to every channel set up, on the newest jobs worth a look."""
+        jobs = [j for state in ("ready_for_review", "tailored", "scored") for j in self.jobs.recent(state, 2)][:2]
+        self.scheduler.notices.test(jobs)
+        return jsonify(sent=True, telegram=self.telegram.ready(), email=self.email.ready())
 
     def remove_email(self):
         self.email.remove()
